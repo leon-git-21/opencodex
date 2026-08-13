@@ -4,7 +4,6 @@ import { probeHostname } from "../proxy-liveness";
 export interface ApiAccessEndpoints {
   baseUrl: string;
   responsesEndpoint: string;
-  chatCompletionsEndpoint: string;
   messagesEndpoint: string;
   modelsEndpoint: string;
   claudeCodeEnabled: boolean;
@@ -132,7 +131,6 @@ export function buildApiAccessEndpoints(
   return {
     baseUrl,
     responsesEndpoint,
-    chatCompletionsEndpoint: `${baseUrl}/chat/completions`,
     messagesEndpoint: `${baseUrl}/messages`,
     modelsEndpoint: `${baseUrl}/models`,
     claudeCodeEnabled: config.claudeCode?.enabled !== false,

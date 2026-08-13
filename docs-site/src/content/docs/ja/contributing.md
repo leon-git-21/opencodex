@@ -110,19 +110,6 @@ Go ネイティブポートを担っていた `dev2-go` は廃止し、2 本の�
 
 すべてのプロバイダー選択肢と seed は canonical レジストリ(`src/providers/registry.ts`)から派生します。
 
-```ts
-{
-  id: "my-provider",
-  label: "My Provider",
-  baseUrl: "https://api.example.com/v1",
-  adapter: "openai-chat",
-  authKind: "key",
-  dashboardUrl: "https://example.com/keys",
-  models: ["model-a", "model-b"],
-  defaultModel: "model-a",
-  noVisionModels: ["model-a"],   // text-only models → vision sidecar describes images
-},
-```
 
 `src/providers/derive.ts` はこのエントリを `ocx init`、`ocx provider`、ダッシュボード preset、API キーログイン、
 OAuth 設定 seed に供給します。`enrichProviderFromCatalog()` はモデルメタデータと capability 分類を
@@ -131,12 +118,6 @@ OAuth 設定 seed に供給します。`enrichProviderFromCatalog()` はモデ�
 
 ## アダプターを追加
 
-`src/adapters/` に `ProviderAdapter`([アダプター](/ja/reference/adapters/)参照)を実装し、
-`src/server/adapter-resolve.ts` に名前を登録した後、出力を内部 `AdapterEvent` にブリッジしてください。画像
-処理には `image.ts` を再利用し、一般的なストリーミング/ツール呼び出しは `openai-chat.ts` を参考にしてください。
-アダプターが送信再試行を自ら担う場合のみ `fetchResponse` を使い、Cursor のような実際の双方向転送には
-`runTurn` を使ってください。`tests/` の下に集中したテストを追加し、公開パッケージ API に含まれる
-factory の場合は `src/index.ts` からも export してください。
 
 ## 完了を主張する前に検証
 

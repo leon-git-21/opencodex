@@ -1,9 +1,7 @@
 ---
 title: 代理 API 格式
-description: Responses、Chat Completions、Anthropic Messages、模型目錄、WebSocket、realtime 與 compaction 介面的 wire 層級參考。
 ---
 
-opencodex 以多種客戶端方言呈現一個本機代理。Codex 客戶端可說 Responses API，OpenAI 相容的 app 可說 Chat Completions，而 Claude Code 可說 Anthropic Messages，而不需要每個上游供應商實作每種格式。
 
 正常轉譯路徑為：
 
@@ -19,7 +17,6 @@ Responses 表示是橋接的中心。原生相容的路由可跳過部分轉譯�
 | 客戶端介面 | 端點 | 成功的非串流結果 | 成功的串流或 socket 結果 |
 | --- | --- | --- | --- |
 | OpenAI Responses | `POST /v1/responses` | Responses JSON | Responses SSE，或 WebSocket 上的 Responses JSON text frame |
-| OpenAI Chat Completions | `POST /v1/chat/completions` | `chat.completion` JSON | `chat.completion.chunk` SSE，以 `[DONE]` 結束 |
 | Anthropic Messages | `POST /v1/messages` | Anthropic `message` JSON | Anthropic Messages SSE |
 | Anthropic token 計數 | `POST /v1/messages/count_tokens` | `{ "input_tokens": number }` | 不適用 |
 | 模型探索 | `GET /v1/models` | 三種目錄契約之一 | 不適用 |
@@ -107,18 +104,6 @@ Responses 表示是橋接的中心。原生相容的路由可跳過部分轉譯�
 當 WebSocket 停用時，升級嘗試收到附帶代碼 `upgrade_required` 的 HTTP 426。Codex 將該握手結果視為回退到該 session 的 HTTP 的信號。它不是失敗的模型回合。
 :::
 
-## `POST /v1/chat/completions`
-
-此端點接受帶有必填 `model` 與非空 `messages` 陣列的 OpenAI 相容 Chat Completions 請求。它將 system、user、assistant 與 tool 訊息轉譯為內部 Responses 項目；轉譯 function 工具、tool choice、圖片、reasoning effort 與支援的回應格式；執行正常 Responses 路由管線；然後將結果轉譯回來。
-
-結構化輸出是該轉譯的一部分：帶 `json_object` 或 `json_schema` 的 `response_format` 被轉發到路由的 `openai-chat` 模型。在 `POST /v1/responses` 上，等效請求欄位是 `text.format`：原生 Responses 路由在原始 Responses body 中保留它，並在模型路由到 `openai-chat` 供應商時轉譯為 `response_format`。列在供應商 `noStructuredOutputModels` 中的模型會在該 chat wire 上省略 `response_format`；同儕模型保留轉譯。未分類的後端收到該欄位並回傳自己的錯誤，而非由代理猜測其能力。
-
-非串流輸出有 `object: "chat.completion"`。串流輸出使用帶有
-`object: "chat.completion.chunk"`、choice delta、帶有 `finish_reason` 的終端 choice 與
-`data: [DONE]` 的 SSE 物件。Tool-call 與 usage 資訊在來源事件帶有它們時被轉譯回來。
-
-由於內部執行路徑基於 Responses，供應商 adapter 可施加較窄的功能集。例如，所選 adapter 無法表示的請求功能以錯誤回傳，而非靜默變更其意義。
-
 ## `POST /v1/messages` 與 `count_tokens`
 
 這些端點說 Claude Code 與相容客戶端使用的 Anthropic Messages 方言。多數請求被轉譯為 Responses、正常路由，然後轉譯回 Anthropic JSON 或 Anthropic SSE。
@@ -193,7 +178,6 @@ Compaction 為需要縮短長 Responses 對話的客戶端回傳取代歷史。
 | --- | --- | --- | --- |
 | `/v1/responses` HTTP 與 WebSocket | 必填 | 代理許可被拒 | 被拒 |
 | `/v1/responses/compact` | 必填 | 代理許可被拒 | 被拒 |
-| `/v1/chat/completions` | 必填 | 代理許可被拒 | 被拒 |
 | `/v1/messages` 與 `/v1/messages/count_tokens` | 接受 | 接受 | 接受 |
 | `/v1/models` | 接受 | 接受 | 接受 |
 | `/v1/live`、`/v1/realtime/calls` 與 sideband join | 接受 | 接受 | 接受 |

@@ -99,17 +99,6 @@ Anthropic OAuth provider。Sidecar 錯誤會轉換成長度受限的工具結果
 
 純文字模型按 provider 標記：
 
-```json
-{
-  "providers": {
-    "ollama-cloud": {
-      "adapter": "openai-chat",
-      "baseUrl": "https://ollama.com/v1",
-      "noVisionModels": ["glm-5.2", "gpt-oss", "qwen3-coder", "deepseek-v4-pro"]
-    }
-  }
-}
-```
 
 ## 儀表板設定與停用
 

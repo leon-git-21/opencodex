@@ -54,12 +54,10 @@ x-opencodex-api-key: your-secret-token
 | Эндпоинт | `Authorization: Bearer` | `x-opencodex-api-key` | `x-api-key` |
 | --- | --- | --- | --- |
 | `/v1/responses` | not accepted | **required** | not accepted |
-| `/v1/chat/completions` | not accepted | **required** | not accepted |
 | `/v1/messages` | accepted | accepted | accepted |
 | `/v1/messages/count_tokens` | accepted | accepted | accepted |
 | `/v1/models` | accepted | accepted | accepted |
 
-Responses и Chat Completions резервируют `Authorization` под возможный passthrough Codex Direct,
 поэтому там принимается только dedicated admission-header. Сгенерированные в дашборде `apiKeys`
 могут после старта заменить env-token; сравнение кандидатов выполняется constant-time.
 

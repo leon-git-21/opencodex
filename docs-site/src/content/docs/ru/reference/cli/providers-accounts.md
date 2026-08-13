@@ -27,15 +27,6 @@ pool'ами и контролируют каталог моделей, кото�
 | `presets` | `--json` | Показать provider preset'ы дашборда. |
 | `account-mode` | `pool`, `direct`, `--json` | Выбрать pooled или direct routing для аккаунтов Codex. |
 
-```bash
-ocx provider list --json
-ocx provider test ark
-ocx provider add anthropic --api-key sk-ant-... --set-default --sync
-ocx provider add local-dev --adapter openai-chat --base-url http://localhost:11434/v1
-ocx provider show anthropic --json
-ocx models --provider anthropic --json
-ocx models live --provider ark --json
-```
 
 :::caution[Пользовательские заголовки — не канал для учётных данных]
 `--headers` предназначен для несекретных метаданных запроса — подсказок

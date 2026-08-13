@@ -113,7 +113,6 @@ npm 警告給的縮寫指令少了套件名，會把目前目錄重裝進去，
 
 ## 亮點
 
-- **在 Codex 中使用任意 LLM。** 5 種協議 adapter 覆蓋 Anthropic Messages、Google Gemini、Azure、OpenAI Responses 直通，以及一切 OpenAI 相容 Chat Completions 端點 —— 即開箱即用的 **40+ provider**。
 - **在 Claude 中也能使用任意 LLM。** `ocx claude` 可透過代理啟動 Claude Code。Claude 儀表板還提供獨立的 Desktop 配置，可管理 Opus、Fable、Sonnet、Haiku 四個系列，並支援拖放、鍵盤操作和 JSON 匯入/匯出。
 - **安全地池化 ChatGPT 帳號。** 現有 Codex 執行緒保持在一個帳號上，而新會話可以從池中自動挑選使用量更低的帳號，並帶有配額重新整理和非 PII 請求標籤。
 - **登入一次，不必填 API key。** xAI、Anthropic、Kimi 支援 OAuth，可用現有帳號認證，token 自動重新整理。也可以轉發 `codex login`、貼上 API key，或使用 `${ENV_VAR}` 引用 —— 隨你選擇。
@@ -224,13 +223,8 @@ opencodex 保持兩種獨立行為：
 | OpenAI（API key） | `openai-responses` | key |
 | Umans AI Coding Plan | `anthropic` | key |
 | Anthropic Claude | `anthropic` | oauth / key |
-| xAI Grok | `openai-chat` | oauth / key |
-| Kimi（Moonshot） | `openai-chat` | oauth / key |
 | Google Gemini | `google` | key |
 | Azure OpenAI | `azure-openai` | key |
-| Ollama Cloud + 17 家 provider 目錄 | `openai-chat` | key |
-| Ollama / vLLM / LM Studio（本機） | `openai-chat` | key（通常留空） |
-| 任意 OpenAI 相容端點 | `openai-chat` | key |
 
 此外還有 DeepSeek、Groq、OpenRouter、Together、Fireworks、Cerebras、Mistral、Hugging Face、NVIDIA NIM、MiniMax、Qwen Cloud、騰訊雲 Coding Plan、SiliconFlow 等等。完整清單可用 `ocx init` 檢視，或見[供應商文件](https://opencodex.me/zh-tw/reference/configuration/)。
 
@@ -328,7 +322,6 @@ npm uninstall -g @bitkyc08/opencodex
       "defaultModel": "claude-sonnet-4-6"
     },
     "ollama-cloud": {
-      "adapter": "openai-chat",
       "baseUrl": "https://ollama.com/v1",
       "apiKey": "${OLLAMA_API_KEY}",
       "defaultModel": "glm-5.2"
@@ -343,7 +336,6 @@ provider 條目還可以標註路由目錄後設資料。`contextWindow` 設定�
 GPT-5.6 Sol/Terra/Luna fallback 後設資料會為 OpenAI API key 和 OpenRouter 目錄條目使用 1,050,000 token 的
 usable context window；它不會繞過上游 preview access。完整欄位見設定參考。
 
-> **透過 Z.AI 使用 GLM-5.2 1M 上下文：** 在 `openai-chat` adapter 下，`glm-5.2` 和 `glm-5.2[1m]` 都可用 ——
 > opencodex 會在傳送請求前剝離末尾的 `[1m]` 字尾，因為 OpenAI 相容端點會拒絕帶方括號的 id（Z.AI 400 code
 > 1211）。`[1m]` 字尾是 Claude-Code / Anthropic 端點的約定；若要原生使用，請把 `anthropic` adapter 指向
 > Z.AI 的 coding base（`https://api.z.ai/api/coding/paas/v4`）。1M 上下文視窗透過模型目錄
@@ -357,7 +349,6 @@ usable context window；它不會繞過上游 preview access。完整欄位見�
   "defaultProvider": "local",
   "providers": {
     "local": {
-      "adapter": "openai-chat",
       "baseUrl": "http://localhost:11434/v1",
       "apiKey": "",
       "defaultModel": "qwen3:32b"
@@ -366,7 +357,6 @@ usable context window；它不會繞過上游 preview access。完整欄位見�
 }
 ```
 
-本機 provider 的 `apiKey` 通常留空。只要本機服務有提供 OpenAI 相容的 Chat Completions 端點，opencodex 就能直接接上。
 
 WebSocket 傳輸預設關閉。只有當你希望 Codex 使用 Responses WebSocket 而不是 HTTP/SSE 時，才需要設定 `"websockets": true`。
 

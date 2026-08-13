@@ -23,40 +23,12 @@ interface ProviderAdapter {
 스트림으로 표현할 수 없는 전송 방식을 지원합니다. 이후
 [`bridge.ts`](/ko/reference/architecture/#브리지)가 이벤트를 Responses SSE로 바꿉니다.
 
-## `openai-chat`
-
-**대상:** OpenAI **Chat Completions**(`POST {baseUrl}/chat/completions`)와 모든 호환 프로바이더
-— xAI, Kimi, DeepSeek, GLM, Groq, OpenRouter, Ollama(로컬 및 클라우드) 등.
-**인증:** `key`(Bearer).
-
-- 내부 메시지를 OpenAI role로 변환하고, 툴은 `{type:"function", function:{…}}`과
-  `tool_choice`(`auto`/`none`/`required` 또는 지정 함수)로 매핑합니다.
-- **툴 결과에 든 이미지**는 `role:"tool"`이 텍스트 전용이므로, 툴 라운드가 닫힌 뒤 후속
-  user vision 메시지(`image_url` 파트)로 전달됩니다. 툴 메시지에는 `[image]` 마커가 앵커로
-  남습니다.
-- **Codex의 GPT-5 정체성 프롬프트를 다시 작성**해 모델 중립적인 소개로 바꿉니다. 따라서 라우팅된
-  모델이 자신을 OpenAI라고 주장하지 않습니다.
-- 정확한 단계가 없으면 **`reasoning_effort`를 모델이 알린 하위 집합에 맞춰 조정**합니다.
-  프로바이더가 명시적으로 alias를 설정하지 않는 한 `xhigh`와 `max`는 서로 다른 레이블로
-  유지합니다. `provider.noReasoningModels`에 든 id에는 값을 **아예 보내지 않습니다**.
-- `delta.content`(텍스트), `delta.reasoning_content`(thinking), `delta.tool_calls[]`를
-  스트리밍하고 `usage`를 수집합니다.
-- ClinePass는 라이브로 검증된 게이트웨이 형식 `reasoning: { enabled: true, effort: "low" }`을
-  사용하며, reasoning을 끌 때는 `{ enabled: false }`를 사용합니다. 공개 API 문서에는 현재 이 요청
-  형식이 명시되어 있지 않습니다. 어댑터는 다른 effort 요청을 검증된 `low`로 조정하고,
-  `delta.reasoning_content` 또는 `delta.reasoning`을 reasoning delta로 처리하며,
-  `stream_options.include_usage`로 스트림 usage를 요청하고 비스트림 응답 envelope에서도 usage를 읽습니다.
-
 ## `openai-responses`
 
 **대상:** OpenAI **Responses API**. **`passthrough: true`** — 원본 요청 본문을 전달하고 응답을
 **변환하지 않은 채** 스트리밍합니다.
 **인증:** `forward`(호출자 헤더 중계) 또는 `key`.
 
-`key` 인증에서는 [`retryOn429`](/ko/reference/configuration/)도 여기에 적용됩니다: 사전 스트림
-429는 번역된 `openai-chat`/Anthropic 요청 경로와 동일하게 다른 처리나 페일오버보다 먼저
-같은 키로 동일 요청을 대기 후 재전송합니다. 커스텀 `runTurn` 전송은 HTTP 재시도 루프에
-포함되지 않습니다.
 
 - DeepSeek의 stateless Responses 파서는 제공자 범위의 기록 정규화를 받습니다: 훅으로
   주입된 컨텍스트는 명확한 tool-call/result 배치 뒤로 이동합니다. 병렬 호출은 각 결과 앞에

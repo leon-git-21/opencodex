@@ -107,17 +107,13 @@ ocx logout <provider>
 | --- | --- | --- | --- |
 | `xai` | `openai-responses` | `https://api.x.ai/v1` | ライブ一覧を優先し、フォールバックのデフォルトモデルは `grok-4.5`。 |
 | `anthropic` | `anthropic` | `https://api.anthropic.com` | Claude モデル; ライブモデル一覧は `/v1/models` から取得。 |
-| `kimi` | `openai-chat` | `https://api.kimi.com/coding/v1` | Kimi K2.7/K2.6/K2.5 コーディングモデル。 |
-| `nous` | `openai-chat` | `https://inference-api.nousresearch.com/v1` | Nous Research サブスクリプションゲートウェイ（Hermes Agent と同じバックエンド）。`portal.nousresearch.com` へのデバイスグラントログイン; access トークンはリクエストごとの inference JWT。有料 + `:free` モデルの混在カタログ（`tencent/hy3:free`、`stepfun/step-3.7-flash:free` など）はサインイン中のアカウントからライブ探索されます。Refresh トークンは単回使用で、更新のたびにローテーションされます。 |
 | `kiro` | `kiro` | `https://runtime.us-east-1.kiro.dev` | 初回ログインは、インストール済みでサインインした `kiro-cli` セッションを取り込みます（Unix では `curl -fsSL https://cli.kiro.dev/install` &#124; `bash`、Windows PowerShell では `irm 'https://cli.kiro.dev/install.ps1'` &#124; `iex` でインストールしてから `kiro-cli login` を実行）。**アカウントを追加**は `kiro-cli` をログアウトして新しいブラウザログインを開始し、`kiro-cli` 自体のアカウントを切り替えてアカウント別プロファイルメタデータを保存します。既存の OpenCodex アカウントは保持され、キャンセルまたは失敗時には以前の `kiro-cli` セッションが復元されます。 |
 | `google-antigravity` | `google` | `https://daily-cloudcode-pa.googleapis.com` | Google OAuth を Cloud Code Assist wire で使用。ライブ探索は認証済みの CCA `v1internal:fetchAvailableModels` エンドポイントを使用し、ログイン中のアカウントで利用可能な agent モデルのみを公開します。管理されたカタログはフォールバックとして残ります。 |
 | `cursor` | `cursor` | `https://api2.cursor.sh` | 実験的 PKCE ログイン、HTTP/2 トランスポート、アカウント別モデル探索をサポート。 |
-| `github-copilot` | `openai-chat` | `https://api.githubcopilot.com` | 実験的。GitHub デバイスフロー + `copilot_internal` 交換（VS Code OAuth クライアント）。有効な Copilot サブスクリプションが必要で、公式のサードパーティ API ではありません。 |
 
 Nous の refresh が終端失敗した場合は、再認証に `ocx login nous` を実行してください。
 
 正規の Kimi Coding Plan プリセット（`kimi` アカウントログインと `kimi-code` API key）では、
-opencodex は呼び出し元が指定した安定した `prompt_cache_key` だけを Chat Completions リクエストへ
 転送し、自ら生成しません。Kimi のドキュメントでは、Code Plan のキャッシュヒット率を高めるために
 安定したセッション/タスク key が必須とされています。key のないリクエストは keyless のままです。
 opt-in した上流がこのフィールドを拒否しても、opencodex はフィールドを削除して再試行したり、保存済み
@@ -165,13 +161,6 @@ opencodex には組み込みプリセットが 79 個含まれています。キ
 デフォルト ChatGPT 転送プリセット 1 です。ダッシュボードの **Add provider** ピッカーはキー発行ページを開き、
 入力したキーを検証した後保存します(検証はプロバイダー固有です)。主な項目は以下のとおりです:
 
-**ClinePass** は Cline API キーで[公式サブスクリプションカタログ](https://docs.cline.bot/getting-started/clinepass)と
-[Chat Completions エンドポイント](https://docs.cline.bot/api/chat-completions)に接続します。運営主体は
-[Cline の利用規約](https://cline.bot/tos)に記載された Cline Bot Inc. です。`cline-pass/cline-pass/kimi-k3` のようなルーティング ID は
-意図した形式です。先頭は opencodex のプロバイダー、残りの `cline-pass/kimi-k3` は upstream に送信する
-完全なモデル slug です。使用量はアカウントのローリング 5 時間、週次、月次の各上限で共有されます。
-現在 opencodex が公開する reasoning tier は実機検証済みの `low` のみで、より高い要求は公式範囲が
-公開または検証されるまで `low` にクランプされます。
 
 **Cline** は同じ API キー・エンドポイントを従量課金で使い、100 以上のモデルにアクセスできます
 (OpenRouter 形式の ID、例: `anthropic/claude-sonnet-4-6`)。Cline の期間限定無料モデルは
@@ -227,9 +216,6 @@ Cline IDE/CLI のみで API からは使えません。`minimax/minimax-m2.5` �
 **OpenCode Zen**（`opencode-zen`）とキー不要の **OpenCode Free** プリセットは
 `https://opencode.ai/zen/v1` を共有します。このゲートウェイ上の無料モデルは、しばしばおおよそ毎分 15–20 リクエストの短時間レート制限に当たります（コミュニティ計測。OpenCode は RPM を公表しません）。Zen は `Retry-After` / `X-RateLimit-*` ヘッダーなしの汎用 429 を返すことがあります。これはキー不要デスクトップ枠（`opencode-free` で Big Pickle/無料モデル約 200 回 / 5 時間）とは別です。Zen がそのような 429 で `Retry-After` を省略した場合、opencodex はクライアント向けエラーに案内を足し、合成 `Retry-After` を付けます（上流の `Retry-After` があればそれが優先されます）。同一キーの待機再試行は [`retryOn429`](/ja/reference/configuration/) でオプトインします。
 
-大半は bearer キーと共に `openai-chat` アダプターを使い、Anthropic 互換エンドポイントのみを公開する一部
-(例: **Xiaomi MiMo**)は `anthropic` アダプター(`x-api-key`)を使います。
-Volcengine Agent Plan は `openai-responses` アダプターでネイティブ Responses エンドポイントを使用します。
 
 > **Volcengine の 3 つの課金経路:** `volcengine` は従量課金 Ark API、
 > `volcengine-coding-plan` は Coding Plan の割り当て、`volcengine-agent-plan` は Agent Plan
@@ -249,10 +235,6 @@ catalog は公開されているため、入力したキーの有効性は証明
 Bearer キーで認証されます。ユーザーが deploy した custom Chute host と LLM 以外の API は custom
 provider の範囲です。キーは [Chutes dashboard](https://chutes.ai/auth/start) で作成します。
 
-**DeepInfra の discovery:** キー方式の OpenAI Chat Completions プロバイダー `deepinfra` は、
-`openai-chat` アダプターと Bearer API キーを使います。registry が所有する DeepInfra のモデル一覧 URL から
-`chat` タグを持つ行だけを残し、スラッシュを含むネイティブモデル ID を保持します。live discovery は
-512 KiB、raw 512 行に制限します。キーは [DeepInfra dashboard](https://deepinfra.com/dash/api_keys) で作成します。
 
 **Hyperbolic の discovery:** preset は設定済みの bearer キーで `/v1/models` を読み、スラッシュを含む
 ネイティブモデル ID を保持し、live discovery を 256 KiB と raw 256 行に制限します。serverless text /
@@ -288,12 +270,10 @@ CLI の login flow は公開レスポンスをキーの有効性の証拠にせ�
 512 行に制限します。dedicated deployment のホストは対象外です。キーは
 [Nebius Token Factory](https://tokenfactory.nebius.com) で作成します。
 **DigitalOcean の discovery:** preset は model access key を固定の共有 Serverless Inference ホストで使い、
-認証済み `/v1/models` の応答と DigitalOcean の公式ドキュメントで確認した Chat Completions allowlist の
 積集合だけを公開します。未知、Responses 専用、embedding、media generation の id は fail closed で除外し、
 discovery を 256 KiB と raw 256 行に制限します。agent 固有 host と dedicated host は対象外です。キーは
 [DigitalOcean Control Panel](https://cloud.digitalocean.com/model-studio/manage-keys) で作成します。
 
-**Scaleway の discovery:** 認証済みモデル一覧と公式ドキュメントで確認した Serverless Chat Completions
 allowlist の積集合だけを公開します。未知、Responses 専用、embedding、transcription、その他の media-model
 id は fail closed で除外し、discovery を 128 KiB と raw 128 行に制限します。default Project の共有
 endpoint を使用します。Project id 付き URL と dedicated deployment は custom provider で設定してください。
@@ -306,13 +286,6 @@ raw 100 行が上限で、数万件の catalog 全体を download / cache しま
 用途に限られ、任意の application には Scale plan が必要です。キーは
 [Featherless dashboard](https://featherless.ai/account/api-keys) で作成します。
 
-**Novita の discovery:** キー方式のプリセットは `openai-chat` adapter を使用し、Bearer key は
-Novita の固定 OpenAI 互換 host にだけ送信します。公開 model list から `model_type: chat` と
-`chat/completions` endpoint の両方を報告する row だけを残し、discovery を 512 KiB と raw 256 行に
-制限します。catalog は公開されているため、login は list 成功を key の証明にせず「検証不能」と報告します。
-model ごとに capability が異なるため、provider 全体の parallel tool call と OpenAI
-`reasoning_effort` は宣伝しません。キーは
-[Novita key manager](https://novita.ai/settings/key-management) で作成します。
 
 > **Baseten の対象範囲:** このプリセットは Baseten の共有 [Model APIs](https://docs.baseten.co/inference/model-apis/overview)
 > のみを対象とします。ローカル利用では個人の [API キー](https://docs.baseten.co/organization/api-keys)を、
@@ -322,12 +295,6 @@ model ごとに capability が異なるため、provider 全体の parallel tool
 
 ### A6API クレジットクォータ
 
-`openai-chat`、`authMode: "key"`、正規の `https://api.a6api.com` または
-`https://api.a6api.com/v1` を使うカスタムプロバイダーでは、ダッシュボードと
-`ocx account refresh <provider>` に A6API クレジット使用量が表示されます。プロバイダー名は任意です。
-アカウントの hard credit limit を基準にトークン単位を USD に換算し、使用率と残高を表示します。トークン期限は補充を意味しないため、クォータの
-リセットとしては表示しません。アクティブキーだけを正規ホストへ送信し、リダイレクトを拒否します。負数や
-整合しない請求合計からはレポートを生成しません。
 
 > **Tencent Cloud Coding Plan の利用制限:** Tencent はこのサブスクリプションを対話型
 > コーディングツール専用としています。一般的な API 自動化、カスタムアプリのバックエンド、
@@ -366,26 +333,6 @@ Sol/Terra/Luna をフォールバックリストに入れています。
 `max` はありますが `ultra` はありません。ルーティングモデルは各プロバイダーのメタデータと推論マッピングを
 使います。4 経路すべてで実際の利用権は上流アカウントが決定し、Cursor はライブ探索結果に基づき現在のアカウントで使えるモデルのみ残します。
 
-:::note[ゲートウェイとサブスクリプションプロキシ]
-プロバイダー対応可否は「エージェント」製品かどうかではなく、opencodex に合う wire アダプターがあるかで
-決まります。現在のアダプター ID は `openai-chat`、`openai-responses`、`anthropic`、`google`(AI Studio、
-Vertex、Antigravity/Cloud Code Assist モード)、`azure` / `azure-openai`、`kiro`、`cursor` です。
-Amazon Bedrock ネイティブ API のような、これらの実装のいずれにも合わない独自プロトコルは直接サポートしません。
-**GitHub Copilot** と **GitLab Duo** は独自の汎用 OpenAI 互換エンドポイントにマッピングされたマルチモデル
-ゲートウェイです。Copilot は `ocx login github-copilot` で GitHub デバイスフロー OAuth ログインを
-サポートします(非公式ブリッジ — VS Code 公開クライアント ID でログイン後、短期 Copilot API トークンに
-交換し、有効な Copilot サブスクリプションが必要で GitHub ポリシー変更でブロックされる可能性あり)。GitLab Duo は Bearer
-**サブスクリプショントークン**(通常の API キーではない)で認証します。**Cloudflare AI
-Gateway** は URL にアカウント + ゲートウェイ ID を埋める必要があります。
-
-Copilot は混在 wire カタログを提供します。GPT-5 系モデル（`gpt-5.3-codex`、`gpt-5.4`、
-`gpt-5.4-mini`、`gpt-5.5`、`gpt-5.6-luna`、`gpt-5.6-sol`、`gpt-5.6-terra`）はエージェント
-通信の `/chat/completions` を拒否するため、opencodex はこれらのモデルを組み込みデフォルトで
-Responses API 経由にルーティングし、他の Copilot モデルはすべて chat completions のままです。
-優先順位は次のとおりです: ハード wire ピン → 明示的な
-[`modelAdapters`](/ja/reference/configuration/providers/) エントリ → レジストリのデフォルト →
-プロバイダー全体の adapter。組み込みデフォルトのないモデル（例: `gpt-5.4-nano`）を Responses
-に移すには、`"modelAdapters": { "gpt-5.4-nano": "openai-responses" }` を設定してください。
 
 Cursor は別の実験的アダプターとして追跡します。`adapter: "cursor"` は `ocx init` とダッシュボード Add
 Provider ピッカーに実験的 local config 項目として表示され、Cursor の静的フォールバックモデルカタログ
@@ -426,8 +373,3 @@ opencodex をローカルの OpenAI 互換サーバーに向けてください �
 | LM Studio | `http://localhost:1234/v1` |
 
 ## すべての OpenAI 互換エンドポイント
-
-プロバイダーが Chat Completions を使うなら `openai-chat` アダプターが処理します — ダッシュボードで
-**Custom** を選ぶか `ocx init` で `custom` を選んだ後ベース URL を入力してください。すべてのプロバイダーフィールド
-(`headers`、`noReasoningModels`、`noVisionModels`、`models`、…)は
-[設定リファレンス](/ja/reference/configuration/)を参照してください。

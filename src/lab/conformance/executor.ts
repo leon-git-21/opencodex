@@ -1,4 +1,3 @@
-import { createOpenAIChatAdapter } from "../../adapters/openai-chat";
 import { createResponsesPassthroughAdapter } from "../../adapters/openai-responses";
 import { bridgeToResponsesSSE, buildResponseJSON } from "../../bridge";
 import { anthropicToResponsesTranslation } from "../../claude/inbound";
@@ -27,7 +26,7 @@ import type { CaseRecord, NormalizedObservation, ScenarioRunResult, ProtocolExec
 
 export function resolveProtocolExecutionContext(caseRecord: CaseRecord): ProtocolExecutionContextV1 {
   const inbound = caseRecord.requirements.inboundProtocols[0] ?? "openai-responses";
-  const upstream = caseRecord.requirements.upstreamProtocols[0] ?? "openai-chat";
+  const upstream = caseRecord.requirements.upstreamProtocols[0] ?? "openai-responses";
   let surface = caseRecord.requirements.surfaces[0] ?? "responses-http";
   if (caseRecord.id === "responses-core.protocol.json-sse-equivalence") {
     surface = "responses-sse";
@@ -73,15 +72,13 @@ async function collectBridgeSse(events: AdapterEvent[], model = "fixture-model")
   } finally {
     reader.releaseLock();
   }
-  // bridgeToResponsesSSE appends a client-transport [DONE] padding frame. It is not an
-  // upstream OpenAI-Chat sentinel, so remove only that exact bridge-owned trailer before
-  // feeding the remaining Responses frames to the shared normalizer.
+  // Remove the bridge-owned padding frame before normalization.
   const trailer = "data: [DONE]\n\n";
   const framed = text.endsWith(trailer) ? text.slice(0, -trailer.length) : text;
   return { events: normalizeSseBytes(new TextEncoder().encode(framed), "openai-responses") };
 }
 
-async function parseUpstreamSse(adapter: ReturnType<typeof createOpenAIChatAdapter>, body: string): Promise<AdapterEvent[]> {
+async function parseUpstreamSse(adapter: ReturnType<typeof createResponsesPassthroughAdapter>, body: string): Promise<AdapterEvent[]> {
   const budget = createTranslatorBudget();
   try {
     const response = new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -123,11 +120,7 @@ function normalizeTools(tools: unknown[]): unknown[] {
 }
 
 function createHarnessAdapter(provider: OcxProviderConfig) {
-  return withHarnessTranslatorBudget(
-    provider.adapter === "openai-responses"
-      ? createResponsesPassthroughAdapter(provider)
-      : createOpenAIChatAdapter(provider),
-  );
+  return withHarnessTranslatorBudget(createResponsesPassthroughAdapter(provider));
 }
 
 async function runBuildRequest(
@@ -148,7 +141,7 @@ async function runBuildRequest(
 async function executeAdapterVector(caseRecord: CaseRecord): Promise<NormalizedObservation> {
   const observation = emptyObservation();
   const vector = JSON.parse(caseRecord.fixture.bytesUtf8) as Record<string, unknown>;
-  const upstreamProtocol = caseRecord.requirements.upstreamProtocols[0] ?? "openai-chat";
+  const upstreamProtocol = caseRecord.requirements.upstreamProtocols[0] ?? "openai-responses";
   const adapterName = upstreamAdapterForProtocol(upstreamProtocol);
   const provider = fixtureProviderConfig(adapterName);
 
@@ -220,7 +213,7 @@ async function runToolRoundTrip(
   vector: Record<string, unknown>,
   provider: OcxProviderConfig,
 ): Promise<NormalizedObservation> {
-  const adapter = withHarnessTranslatorBudget(createOpenAIChatAdapter(provider));
+  const adapter = withHarnessTranslatorBudget(createResponsesPassthroughAdapter(provider));
   try {
     const tools = normalizeTools(vector.tools as unknown[]);
     const upstreamToolCall = vector.upstreamToolCall as Record<string, unknown>;
@@ -297,7 +290,7 @@ async function runToolResultContent(
   vector: Record<string, unknown>,
   provider: OcxProviderConfig,
 ): Promise<NormalizedObservation> {
-  const adapter = withHarnessTranslatorBudget(createOpenAIChatAdapter(provider));
+  const adapter = withHarnessTranslatorBudget(createResponsesPassthroughAdapter(provider));
   try {
     const content = (vector.content ?? vector.result) as Array<Record<string, unknown>>;
     const parsed = parseRequest({
@@ -340,7 +333,7 @@ async function runApplyPatchTurn(
   vector: Record<string, unknown>,
   provider: OcxProviderConfig,
 ): Promise<NormalizedObservation> {
-  const adapter = withHarnessTranslatorBudget(createOpenAIChatAdapter(provider));
+  const adapter = withHarnessTranslatorBudget(createResponsesPassthroughAdapter(provider));
   try {
     const bridged = await collectBridgeSse([
       { type: "tool_call_start", id: String(vector.callId), name: "apply_patch" },
@@ -425,7 +418,7 @@ async function runReasoningEffortMapping(
   vector: Record<string, unknown>,
 ): Promise<NormalizedObservation> {
   const provider: OcxProviderConfig = {
-    ...fixtureProviderConfig("openai-chat"),
+    ...fixtureProviderConfig("openai-responses"),
     // This vector explicitly exercises the non-native gateway-object wire contract.
     // Keep it off api.openai.com so native Chat's reasoning_effort branch is tested separately.
     baseUrl: "http://127.0.0.1:1/v1",
@@ -516,7 +509,7 @@ async function runReasoningPrivateIsolation(
       previous_response_id: "resp_private_fixture",
       input: "NEXT",
     });
-    return await runBuildRequest(observation, parseRequest(expanded), fixtureProviderConfig("openai-chat"));
+    return await runBuildRequest(observation, parseRequest(expanded), fixtureProviderConfig("openai-responses"));
   } finally {
     clearResponseStateForTests();
   }
@@ -542,75 +535,21 @@ async function recordInitiatingRequest(caseRecord: CaseRecord, observation: Norm
   const parsed = inbound === "anthropic-messages"
     ? parseRequest(anthropicToResponsesTranslation(body).body)
     : parseRequest(body);
-  const upstream = caseRecord.requirements.upstreamProtocols[0] ?? "openai-chat";
+  const upstream = caseRecord.requirements.upstreamProtocols[0] ?? "openai-responses";
   await runBuildRequest(observation, parsed, fixtureProviderConfig(upstreamAdapterForProtocol(upstream)));
 }
 
 async function executeStreamScenario(caseRecord: CaseRecord): Promise<NormalizedObservation> {
   const observation = emptyObservation();
   const surface = caseRecord.requirements.surfaces[0] ?? "responses-sse";
-  const upstreamProtocol = caseRecord.requirements.upstreamProtocols[0] ?? "openai-chat";
+  const upstreamProtocol = caseRecord.requirements.upstreamProtocols[0] ?? "openai-responses";
   const inboundProtocol = caseRecord.requirements.inboundProtocols[0] ?? "openai-responses";
   const upstreamBytes = new TextEncoder().encode(caseRecord.fixture.bytesUtf8);
   await recordInitiatingRequest(caseRecord, observation);
 
-  if (caseRecord.id === "chat-core.protocol.nonstream-envelope") {
-    const adapter = withHarnessTranslatorBudget(createOpenAIChatAdapter(fixtureProviderConfig("openai-chat")));
-    try {
-      // Protocol V1 carries no separate HTTP-status field for this synthetic fixture. The
-      // loopback Response therefore models the documented successful transport explicitly.
-      const responseStatus = 200;
-      const response = new Response(caseRecord.fixture.bytesUtf8, {
-        status: responseStatus,
-        headers: { "Content-Type": "application/json" },
-      });
-      const responseJson = JSON.parse(caseRecord.fixture.bytesUtf8);
-      const parsedEvents = adapter.parseResponse ? await adapter.parseResponse(response) : [];
-      const events = (await collectBridgeSse(parsedEvents)).events;
-      const json = nonstreamObservationJson(parsedEvents, responseJson);
-      finalizeObservation(observation, events, json, responseStatus);
-      attachVerifiers(observation, caseRecord);
-      return observation;
-    } finally {
-      adapter.dispose();
-    }
-  }
-
   let events: ReturnType<typeof normalizeSseBytes>;
 
-  if (upstreamProtocol === "openai-chat") {
-    const adapter = withHarnessTranslatorBudget(createOpenAIChatAdapter(fixtureProviderConfig("openai-chat")));
-    try {
-      const adapterEvents = await parseUpstreamSse(adapter, caseRecord.fixture.bytesUtf8);
-      events = (await collectBridgeSse(adapterEvents)).events;
-      if (surface.includes("anthropic")) {
-        const budget = createTranslatorBudget();
-        try {
-          const bridgedStream = bridgeToResponsesSSE((async function* () {
-            for (const event of adapterEvents) yield event;
-          })(), "fixture-model");
-          const anthropicStream = responsesSseToAnthropicSse(bridgedStream, "fixture-model", { translatorBudget: budget });
-          const reader = anthropicStream.getReader();
-          const decoder = new TextDecoder();
-          let text = "";
-          try {
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              text += decoder.decode(value, { stream: true });
-            }
-          } finally {
-            reader.releaseLock();
-          }
-          events = filterAnthropicEvents(normalizeSseBytes(new TextEncoder().encode(text), "anthropic-messages"));
-        } finally {
-          budget.dispose();
-        }
-      }
-    } finally {
-      adapter.dispose();
-    }
-  } else if (upstreamProtocol === "openai-responses") {
+  if (upstreamProtocol === "openai-responses") {
     if (inboundProtocol === "anthropic-messages") {
       const budget = createTranslatorBudget();
       const passthroughBudget = createTranslatorBudget();

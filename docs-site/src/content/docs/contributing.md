@@ -138,19 +138,6 @@ ownership for the repository and security-sensitive paths is declared in `.githu
 
 All provider pickers and seeds derive from the canonical registry (`src/providers/registry.ts`):
 
-```ts
-{
-  id: "my-provider",
-  label: "My Provider",
-  baseUrl: "https://api.example.com/v1",
-  adapter: "openai-chat",
-  authKind: "key",
-  dashboardUrl: "https://example.com/keys",
-  models: ["model-a", "model-b"],
-  defaultModel: "model-a",
-  noVisionModels: ["model-a"],   // text-only models → vision sidecar describes images
-},
-```
 
 `src/providers/derive.ts` feeds that entry into `ocx init`, `ocx provider`, dashboard presets,
 API-key login, and OAuth config seeds. `enrichProviderFromCatalog()` copies model metadata and
@@ -190,12 +177,6 @@ preset it cannot stand behind. Promote the row to the registry once the evidence
 
 ## Adding an adapter
 
-Implement `ProviderAdapter` (see [Adapters](/reference/adapters/)) in `src/adapters/`,
-register its name in `src/server/adapter-resolve.ts`, and bridge its output to internal
-`AdapterEvent`s. Reuse `image.ts` for image handling and follow `openai-chat.ts` for ordinary
-streaming/tool calls; use `fetchResponse` only when the adapter owns transport retries, or `runTurn`
-for a genuinely bidirectional transport such as Cursor. Add focused tests under `tests/` and export
-the factory from `src/index.ts` when it belongs to the public package API.
 
 ## Verify before you claim done
 

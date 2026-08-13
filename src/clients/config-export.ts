@@ -134,7 +134,7 @@ export const LOOPBACK_API_KEY_PLACEHOLDER = "opencodex-loopback";
 export const GAJAE_API_KEY_ENV = "OPENCODEX_GAJAE_API_KEY";
 
 /** Pi's wire-dialect selector for an OpenAI-compatible endpoint. */
-const PI_API_DIALECT = "openai-completions";
+const PI_API_DIALECT = "openai-responses";
 
 /**
  * opencode's config schema rejects a `limit` block that carries `context` without
@@ -155,7 +155,7 @@ export const OPENCODE_PROVIDER_BLOCK_DEFAULT_CONFIG: OcxConfig = {
   port: 10100,
   hostname: "127.0.0.1",
   defaultProvider: "mock",
-  providers: { mock: { adapter: "openai-chat", baseUrl: "http://127.0.0.1/v1" } },
+  providers: { mock: { adapter: "openai-responses", baseUrl: "http://127.0.0.1/v1" } },
 } as OcxConfig;
 
 /**
@@ -448,9 +448,8 @@ export interface ExportClientSpec {
   /**
    * True when the generated integration deliberately supports loopback only.
    *
-   * `/v1/chat/completions` rejects bearer credentials and requires the
-   * dedicated `x-opencodex-api-key` header (AUTH_MATRIX in
-   * src/server/auth-cors.ts). If this exporter cannot safely emit that header,
+   * The Responses endpoint requires the dedicated `x-opencodex-api-key` header.
+   * If this exporter cannot safely emit that header,
    * it refuses a remote bind rather than generating a config that 401s. Same
    * reasoning as the Grok managed block's non-loopback refusal.
    */
@@ -821,8 +820,7 @@ function buildPiClientConfig(ctx: ExportContext): PiGeneratedConfig {
 
 /**
  * omp's models.yml is Pi-like, but it supports effort metadata and a per-model
- * API dialect. Native OpenAI models use Responses; all routed models inherit
- * the provider's existing Chat Completions dialect.
+ * API dialect. Every exported model uses Responses.
  */
 function buildOmpClientConfig(ctx: ExportContext): OmpGeneratedConfig {
   const models: OmpModelEntry[] = [];
@@ -833,7 +831,7 @@ function buildOmpClientConfig(ctx: ExportContext): OmpGeneratedConfig {
       id: model.namespaced,
       name: exportModelLabel(model),
       input,
-      ...(model.native && model.provider === "openai" ? { api: "openai-responses" } : {}),
+      api: "openai-responses",
     };
     const context = authoritativeContextWindow(model.contextWindow);
     if (context !== undefined) {

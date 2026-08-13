@@ -1,10 +1,8 @@
 ---
 title: Proxy API 格式
-description: 面向 Responses、Chat Completions、Anthropic Messages、模型目录、WebSocket、realtime 和 compaction 各表面的传输层参考。
 ---
 
 opencodex 以多种客户端方言提供一个本地代理。Codex 客户端可以使用
-Responses API，兼容 OpenAI 的应用可以使用 Chat Completions，而 Claude Code 可以使用
 Anthropic Messages，而不需要每个上游提供方都实现每一种格式。
 
 标准转换路径如下：
@@ -24,7 +22,6 @@ Responses 表示是这座桥的中心。原生兼容的路由可以跳过部分�
 | 客户端表面 | 端点 | 成功的非流式结果 | 成功的流式或套接字结果 |
 | --- | --- | --- | --- |
 | OpenAI Responses | `POST /v1/responses` | Responses JSON | Responses SSE，或通过 WebSocket 传输的 Responses JSON 文本帧 |
-| OpenAI Chat Completions | `POST /v1/chat/completions` | `chat.completion` JSON | 以 `chat.completion.chunk` SSE 结尾并带 `[DONE]` |
 | Anthropic Messages | `POST /v1/messages` | Anthropic `message` JSON | Anthropic Messages SSE |
 | Anthropic token count | `POST /v1/messages/count_tokens` | `{ "input_tokens": number }` | 不适用 |
 | 模型发现 | `GET /v1/models` | 三种目录契约之一 | 不适用 |
@@ -121,18 +118,6 @@ Responses 表示是这座桥的中心。原生兼容的路由可以跳过部分�
 这不是一次失败的模型轮次。
 :::
 
-## `POST /v1/chat/completions`
-
-该端点接受与 OpenAI 兼容的 Chat Completions 请求，要求提供 `model` 和一个非空的
-`messages` 数组。它会把 system、user、assistant 和 tool 消息转换为内部 Responses 项；
-转换 function tools、tool choice、图像、reasoning effort 和受支持的 response formats；
-运行标准的 Responses 路由管线；然后再把结果转换回去。
-
-非流式输出的 `object: "chat.completion"`。流式输出使用 SSE 对象，`object: "chat.completion.chunk"`、
-choice 增量、带 `finish_reason` 的终止 choice，以及 `data: [DONE]`。工具调用和 usage 信息会在源事件携带它们时被转换回去。
-
-由于内部执行路径基于 Responses，因此提供方适配器可以施加更窄的特性集。例如，若请求中的某个特性无法被所选适配器表示，它会作为错误返回，而不是静默改变其含义。
-
 ## `POST /v1/messages` 和 `count_tokens`
 
 这些端点使用 Claude Code 和兼容客户端所采用的 Anthropic Messages 方言。大多数请求会被转换为 Responses，按常规路由，然后再转换回 Anthropic JSON 或 Anthropic SSE。
@@ -208,7 +193,6 @@ Compaction 会为需要缩短长 Responses 会话的客户端返回替换历史�
 | --- | --- | --- | --- |
 | `/v1/responses` HTTP 和 WebSocket | 必需 | 被代理准入拒绝 | 被拒绝 |
 | `/v1/responses/compact` | 必需 | 被代理准入拒绝 | 被拒绝 |
-| `/v1/chat/completions` | 必需 | 被代理准入拒绝 | 被拒绝 |
 | `/v1/messages` 和 `/v1/messages/count_tokens` | 接受 | 接受 | 接受 |
 | `/v1/models` | 接受 | 接受 | 接受 |
 | `/v1/live`、`/v1/realtime/calls` 和 sideband join | 接受 | 接受 | 接受 |

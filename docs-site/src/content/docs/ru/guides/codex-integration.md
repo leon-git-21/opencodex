@@ -279,7 +279,6 @@ upstream snapshot и никогда не перекрываются пользо
 Держите владельцем конфигурации провайдера Codex только один инструмент. Если вы хотите
 использовать OpenCodex позади уже существующего provider manager'а, направьте этот провайдер на
 `http://127.0.0.1:10100/v1` с passthrough Responses (`wire_api = "responses"` в TOML Codex), а
-не через перевод в Chat Completions. Когда включена proxy API auth, передавайте и
 `x-opencodex-api-key` из `OPENCODEX_API_AUTH_TOKEN`, то есть ровно так, как в форме
 не-loopback-провайдера выше. Чтобы снова дать OpenCodex самому внедрить routing, сначала верните
 Codex на встроенный провайдер `openai` и удалите любой user-owned root `openai_base_url`, после

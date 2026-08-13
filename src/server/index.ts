@@ -165,7 +165,6 @@ export {
 import { disableResponsesRequestTimeout, handleResponses, handleResponsesCompact } from "./responses";
 export { disableResponsesRequestTimeout, linkAbortSignal } from "./responses";
 import { handleClaudeCountTokens, handleClaudeMessages } from "./claude-messages";
-import { handleChatCompletions } from "./chat-completions";
 import { anthropicErrorResponse } from "../claude/outbound";
 import { buildDesktop3pRegistry } from "../claude/desktop-3p";
 import { runClaudeAuthModeMigration } from "../claude/auth-mode-migration";
@@ -1281,32 +1280,6 @@ export function startServer(port?: number, deps: StartServerDeps = {}): Server<W
       }
 
 
-      // OpenAI Chat Completions inbound (GitHub Copilot App / OpenAI-compatible clients).
-      if (url.pathname === "/v1/chat/completions" && req.method === "POST") {
-        disableResponsesRequestTimeout(req, requestServer);
-        if (isDraining()) {
-          return drainingResponse(req, policy);
-        }
-        const admission = resolveResponsesApiAuth(req, policy);
-        if (!admission) return withCors(formatErrorResponse(401, "authentication_error", "opencodex API key required"), req, policy);
-        if (!isAllowedRequestOrigin(req, policy)) {
-          return withCors(formatErrorResponse(403, "origin_rejected", "cross-origin data-plane request blocked"), req, policy);
-        }
-        const start = Date.now();
-        const requestId = nextRequestLogId(start);
-        const logCtx: RequestLogContext = {
-          model: "unknown",
-          provider: "unknown",
-          ...admissionFields(admission),
-          inboundProtocol: "chat",
-        };
-        return runAdmittedHttpTurn(req, policy, async turnAdmissionLease => withCors(
-          await handleChatCompletions(req, config, logCtx, { requestId, start, turnAdmissionLease }),
-          req,
-          config,
-        ));
-      }
-
       // ChatGPT / Codex App voice (GPT‑Live / Frameless Bidi) + OpenAI Realtime call-create.
       // Clients hit either /v1/live (Frameless App) or /v1/realtime/calls (codex RealtimeCallClient /
       // public Realtime API). Sideband WS joins are handled just below.
@@ -1699,7 +1672,6 @@ export function startServer(port?: number, deps: StartServerDeps = {}): Server<W
 
   console.log(`🚀 opencodex proxy running on http://localhost:${actualPort}`);
   console.log(`   POST /v1/responses → provider translation`);
-  console.log(`   POST /v1/chat/completions → OpenAI-compatible clients`);
   console.log(`   GET  /healthz      → health check`);
   console.log(`   GET  /api/*        → management API`);
   console.log(`   GET  /             → GUI dashboard`);

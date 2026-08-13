@@ -53,7 +53,6 @@ import {
   resolveTrustedWindowsPowerShellExe,
   resolveTrustedWindowsSystemDirectory,
 } from "./lib/windows-elevation";
-import { openRouterRoutingConfigError } from "./providers/openrouter-routing";
 import {
   isWirePinnedModel,
   MODEL_ADAPTER_OVERRIDE_ALLOWED,
@@ -618,7 +617,16 @@ const retryOn429PolicySchema = z.object({
  * fields pass through (preserved for runtime extensions).
  */
 const providerConfigSchema = z.object({
-  adapter: z.string().min(1),
+  adapter: z.enum([
+    "openai-responses",
+    "anthropic",
+    "google",
+    "kiro",
+    "cursor",
+    "command-code",
+    "azure",
+    "azure-openai",
+  ]),
   baseUrl: z.string().min(1),
   mcpMaxTools: z.number().int().positive().optional(),
   mcpMaxSchemaBytes: z.number().int().positive().optional(),
@@ -933,7 +941,7 @@ export function modelPreferHostedToolsConfigError(
     // uses at request time (src/server/adapter-resolve.ts:38-48). Skipping it rejected
     // preferences the runtime would have honored — DeepSeek routes `deepseek-v4-flash`
     // over native Responses for a Responses inbound while the provider-wide wire stays
-    // openai-chat. Hosted-tool preferences only apply to Responses traffic, so the
+    // Hosted-tool preferences only apply to Responses traffic, so the
     // inbound to ask about is "responses".
     const registryDefault = typeof currentWire === "string" && typeof provider.baseUrl === "string"
       ? providerModelWireDefault(
@@ -1288,20 +1296,6 @@ const configSchema = z.object({
       });
     }
     const provider = config.providers[name];
-    const openRouterRoutingError = openRouterRoutingConfigError(provider);
-    if (openRouterRoutingError) {
-      ctx.addIssue({
-        code: "custom",
-        path: [
-          "providers",
-          redactSecretString(name),
-          openRouterRoutingError.startsWith("modelOpenRouterRouting")
-            ? "modelOpenRouterRouting"
-            : "openRouterRouting",
-        ],
-        message: openRouterRoutingError,
-      });
-    }
     if (Object.hasOwn(provider, "virtualModels")) {
       ctx.addIssue({
         code: "custom",

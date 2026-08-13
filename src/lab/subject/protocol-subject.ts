@@ -13,8 +13,6 @@ export function protocolAdapterForUpstreamProtocol(protocol: string): string {
       return "openai-responses";
     case "anthropic-messages":
       return "anthropic";
-    case "openai-chat":
-      return "openai-chat";
     default:
       throw new Error(`unsupported protocol identity: ${protocol}`);
   }

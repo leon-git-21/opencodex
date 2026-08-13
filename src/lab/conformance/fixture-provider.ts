@@ -6,7 +6,7 @@ export function fixtureProviderConfig(adapter: string): OcxProviderConfig {
     // The Chat fixture intentionally exercises native OpenAI Chat semantics (including
     // role:"developer" and named single-tool selection). Other fixture adapters remain
     // loopback-only and never perform network I/O.
-    baseUrl: adapter === "openai-chat" ? "https://api.openai.com/v1" : "http://127.0.0.1:1/v1",
+    baseUrl: "http://127.0.0.1:1/v1",
     apiKey: "fixture-key",
     allowPrivateNetwork: true,
     models: ["fixture-model"],
@@ -17,8 +17,6 @@ export function fixtureProviderConfig(adapter: string): OcxProviderConfig {
 
 export function upstreamAdapterForProtocol(protocol: string): string {
   switch (protocol) {
-    case "openai-chat":
-      return "openai-chat";
     case "openai-responses":
       return "openai-responses";
     default:

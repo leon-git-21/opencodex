@@ -223,7 +223,6 @@ OpenAI API-ключа и OpenRouter (`gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-lu
 
 ## Основные возможности
 
-- **Любая LLM в Codex.** Пять протокольных адаптеров покрывают Anthropic Messages, Google Gemini, Azure, сквозной режим OpenAI Responses и любой OpenAI-совместимый эндпоинт Chat Completions — это более 40 провайдеров из коробки.
 - **Любая LLM и в Claude Code.** Тот же демон обслуживает Anthropic Messages API (`/v1/messages` + `count_tokens`): `ocx claude` запускает Claude Code с полностью готовой конфигурацией, а маршрутизируемые модели появляются в его родном селекторе `/model` благодаря обнаружению моделей через шлюз (алиасы `claude-ocx-<provider>--<model>`, Claude Code 2.1.129+). Слоты и сопоставления моделей настраиваются на странице Claude панели управления.
 - **Безопасный пул аккаунтов ChatGPT.** Существующие треды Codex остаются на одном аккаунте,
   а новые сессии могут автоматически выбирать из пула аккаунт с меньшим использованием —
@@ -247,14 +246,9 @@ OpenAI API-ключа и OpenRouter (`gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-lu
 | OpenAI (API-ключ) | `openai-responses` | key |
 | Umans AI Coding Plan | `anthropic` | key |
 | Anthropic Claude | `anthropic` | oauth / key |
-| xAI Grok | `openai-chat` | oauth / key |
-| Kimi (Moonshot) | `openai-chat` | oauth / key |
 | Google Gemini | `google` | key |
 | Azure OpenAI | `azure-openai` | key |
 | Cursor (экспериментально) | `cursor` | панель управления/локальный конфиг; живой транспорт; небезопасное нативное локальное выполнение включается явно |
-| Ollama Cloud + каталог из 17 провайдеров | `openai-chat` | key |
-| Ollama / vLLM / LM Studio (локально) | `openai-chat` | key (обычно пустой) |
-| Любой OpenAI-совместимый эндпоинт | `openai-chat` | key |
 
 А также DeepSeek, Groq, OpenRouter, Together, Fireworks, Cerebras, Mistral, Hugging Face, NVIDIA NIM, MiniMax, Qwen Cloud, Tencent Cloud Coding Plan, SiliconFlow и другие. Полный список — в `ocx init` или в [документации по провайдерам](https://opencodex.me/reference/configuration/).
 
@@ -346,7 +340,6 @@ JSON обрезан или испорчен вручную), opencodex сохр�
       "defaultModel": "claude-sonnet-4-6"
     },
     "ollama-cloud": {
-      "adapter": "openai-chat",
       "baseUrl": "https://ollama.com/v1",
       "apiKey": "${OLLAMA_API_KEY}",
       "defaultModel": "glm-5.2"
@@ -364,7 +357,6 @@ JSON обрезан или испорчен вручную), opencodex сохр�
 окно в 1 050 000 токенов для записей каталога OpenAI API-ключа и OpenRouter; вышестоящий
 превью-доступ они не обходят. Полный список полей — в справочнике по конфигурации.
 
-> **Контекст 1M у GLM-5.2 через Z.AI:** через адаптер `openai-chat` работают и `glm-5.2`,
 > и `glm-5.2[1m]` — opencodex отрезает завершающий суффикс `[1m]` перед отправкой
 > запроса, поскольку OpenAI-совместимые эндпоинты отклоняют id со скобками
 > (Z.AI 400, код 1211). Суффикс `[1m]` — это конвенция Claude Code / эндпоинтов Anthropic;
@@ -381,14 +373,12 @@ JSON обрезан или испорчен вручную), opencodex сохр�
   "defaultProvider": "ollama",
   "providers": {
     "ollama": {
-      "adapter": "openai-chat",
       "baseUrl": "http://localhost:11434/v1",
       "authMode": "key",
       "apiKey": "",
       "defaultModel": "llama3"
     },
     "vllm": {
-      "adapter": "openai-chat",
       "baseUrl": "http://localhost:8000/v1",
       "authMode": "key",
       "apiKey": "",

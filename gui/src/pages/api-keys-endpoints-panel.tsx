@@ -38,10 +38,6 @@ export function ApiKeysEndpointsPanel({
           <span className="muted small">{t("api.responsesEndpoint")}</span>
           <EndpointUrl url={endpoints.responses} />
         </div>
-        <div>
-          <span className="muted small">{t("api.chatCompletionsEndpoint")}</span>
-          <EndpointUrl url={endpoints.chatCompletions} />
-        </div>
         {claudeCodeEnabled && (
           <div>
             <span className="muted small">{t("api.messagesEndpoint")}</span>
@@ -54,9 +50,6 @@ export function ApiKeysEndpointsPanel({
         </div>
       </div>
       <p className="muted small">{t("api.endpointNote")}</p>
-      {/* Not a disclosure. This is the one thing a user needs before their first
-          request succeeds, and the prose it replaces was wrong about Chat
-          Completions for as long as it existed. */}
       <div className="api-auth-matrix-block">
         <h4 className="api-auth-matrix-title">{t("api.authTitle")}</h4>
         <div className="api-auth-matrix-scroll">

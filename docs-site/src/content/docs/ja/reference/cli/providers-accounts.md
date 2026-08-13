@@ -25,15 +25,6 @@ description: プロバイダー構成、資格情報、クォータ、および�
 | `presets` | `--json` |ダッシュボードプロバイダーのプリセットを一覧表示します。 |
 | `account-mode` | `pool`、`direct`、`--json` |プールされた Codex アカウント ルーティングまたは直接の Codex アカウント ルーティングを選択します。 |
 
-```bash
-ocx provider list --json
-ocx provider test ark
-ocx provider add anthropic --api-key sk-ant-... --set-default --sync
-ocx provider add local-dev --adapter openai-chat --base-url http://localhost:11434/v1
-ocx provider show anthropic --json
-ocx models --provider anthropic --json
-ocx models live --provider ark --json
-```
 
 :::caution[カスタムヘッダーは認証情報の経路ではありません]
 `--headers` は秘密ではないリクエストメタデータ用です — ルーティングヒント、テナントや

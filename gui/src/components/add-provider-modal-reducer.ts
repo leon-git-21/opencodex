@@ -49,14 +49,14 @@ export function createInitialAddProviderState(
   const customPreset: Preset = {
     id: "custom",
     label: customLabel,
-    adapter: "openai-chat",
+    adapter: "openai-responses",
     baseUrl: "",
     auth: "key",
   };
   return {
     preset: initialCustom ? customPreset : null,
     form: initialCustom
-      ? { name: "", adapter: "openai-chat", baseUrl: "", authMode: "key", apiKey: "", apiKeyTransport: undefined, defaultModel: "", allowPrivateNetwork: false }
+      ? { name: "", adapter: "openai-responses", baseUrl: "", authMode: "key", apiKey: "", apiKeyTransport: undefined, defaultModel: "", allowPrivateNetwork: false }
       : null,
     saving: false,
     error: "",

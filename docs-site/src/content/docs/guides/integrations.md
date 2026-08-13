@@ -25,7 +25,6 @@ is deliberately loopback-only; remote `x-opencodex-api-key` wiring is deferred. 
 guessed at. The table lists each client's default.
 
 For native OpenAI models, the generated OMP block selects its model-level Responses API, preserving
-image input and reasoning-effort controls. Routed models retain the provider's Chat Completions
 dialect so their existing adapters remain compatible.
 
 OpenClaw has several, and they do different jobs. `OPENCLAW_CONFIG_PATH` selects the

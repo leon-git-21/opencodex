@@ -603,10 +603,10 @@ Output only the rewritten markdown.`;
 
 const POLISH_REQUEST_TIMEOUT_MS = 120_000;
 
-async function callChatCompletion(apiKey: string, baseUrl: string, model: string, head: string): Promise<string> {
+async function callResponses(apiKey: string, baseUrl: string, model: string, head: string): Promise<string> {
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
+    response = await fetch(`${baseUrl}/responses`, {
       method: "POST",
       signal: AbortSignal.timeout(POLISH_REQUEST_TIMEOUT_MS),
       headers: {
@@ -615,10 +615,8 @@ async function callChatCompletion(apiKey: string, baseUrl: string, model: string
       },
       body: JSON.stringify({
         model,
-        messages: [
-          { role: "system", content: POLISH_SYSTEM_PROMPT },
-          { role: "user", content: head },
-        ],
+        instructions: POLISH_SYSTEM_PROMPT,
+        input: head,
       }),
     });
   } catch (error) {
@@ -631,14 +629,19 @@ async function callChatCompletion(apiKey: string, baseUrl: string, model: string
     console.error(`✗ polish LLM request failed (HTTP ${response.status}): ${detail.slice(0, 500)}`);
     process.exit(1);
   }
-  let data: { choices?: Array<{ message?: { content?: unknown } }> };
+  let data: { output_text?: unknown; output?: Array<{ content?: Array<{ type?: string; text?: unknown }> }> };
   try {
-    data = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
+    data = (await response.json()) as typeof data;
   } catch {
     console.error("✗ polish LLM returned a non-JSON response body");
     process.exit(1);
   }
-  const content = data.choices?.[0]?.message?.content;
+  const content = typeof data.output_text === "string"
+    ? data.output_text
+    : data.output?.flatMap(item => item.content ?? [])
+      .filter(item => item.type === "output_text" && typeof item.text === "string")
+      .map(item => item.text as string)
+      .join("");
   if (typeof content !== "string" || !content.trim()) {
     console.error("✗ polish LLM returned no content");
     process.exit(1);
@@ -955,7 +958,7 @@ async function main(argv: string[]): Promise<void> {
       process.exit(1);
     }
 
-    const rewritten = await callChatCompletion(apiKey, baseUrl, model, head);
+    const rewritten = await callResponses(apiKey, baseUrl, model, head);
     const errors = validatePolishedSections(rewritten, expectedPrs, expectedHeadings, allowedExtraPrs);
     if (errors.length > 0) {
       console.error("✗ polished notes failed validation:");

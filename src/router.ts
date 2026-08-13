@@ -281,11 +281,6 @@ export function routedProviderConfig(providerName: string, provider: OcxProvider
   const noTopPModels = mergeStringArray(registryEntry.noTopPModels, provider.noTopPModels);
   const noPenaltyModels = mergeStringArray(registryEntry.noPenaltyModels, provider.noPenaltyModels);
   const autoToolChoiceOnlyModels = mergeStringArray(registryEntry.autoToolChoiceOnlyModels, provider.autoToolChoiceOnlyModels);
-  const preserveReasoningContentModels = mergeStringArray(registryEntry.preserveReasoningContentModels, provider.preserveReasoningContentModels);
-  const requiresReasoningPlaceholderModels = mergeStringArray(registryEntry.requiresReasoningPlaceholderModels, provider.requiresReasoningPlaceholderModels);
-  const reasoningSplitModels = mergeStringArray(registryEntry.reasoningSplitModels, provider.reasoningSplitModels);
-  const thinkingToggleModels = mergeStringArray(registryEntry.thinkingToggleModels, provider.thinkingToggleModels);
-  const thinkingBudgetModels = mergeStringArray(registryEntry.thinkingBudgetModels, provider.thinkingBudgetModels);
   const registryBaseUrlIsTemplate = /\{[^}]*\}/.test(registryEntry.baseUrl);
   const userBaseUrl = typeof provider.baseUrl === "string" ? provider.baseUrl.trim() : "";
   const userBaseUrlIsResolved = userBaseUrl.length > 0 && !/\{[^}]*\}/.test(userBaseUrl);
@@ -349,8 +344,6 @@ export function routedProviderConfig(providerName: string, provider: OcxProvider
     // Scalar backfill: a persisted config created before the flag shipped inherits the registry
     // opt-in, while an explicit user `false` keeps overriding registry `true`.
     ...(provider.parallelToolCalls === undefined && registryEntry.parallelToolCalls !== undefined ? { parallelToolCalls: registryEntry.parallelToolCalls } : {}),
-    ...(provider.promptCacheKey === undefined && registryEntry.promptCacheKey !== undefined ? { promptCacheKey: registryEntry.promptCacheKey } : {}),
-    ...(provider.chatServiceTier === undefined && registryEntry.chatServiceTier !== undefined ? { chatServiceTier: registryEntry.chatServiceTier } : {}),
     ...(provider.responsesCustomToolsRequireFunction === undefined
       && registryEntry.responsesCustomToolsRequireFunction !== undefined
       ? { responsesCustomToolsRequireFunction: registryEntry.responsesCustomToolsRequireFunction }
@@ -375,11 +368,6 @@ export function routedProviderConfig(providerName: string, provider: OcxProvider
     ...(noTopPModels ? { noTopPModels } : {}),
     ...(noPenaltyModels ? { noPenaltyModels } : {}),
     ...(autoToolChoiceOnlyModels ? { autoToolChoiceOnlyModels } : {}),
-    ...(preserveReasoningContentModels ? { preserveReasoningContentModels } : {}),
-    ...(requiresReasoningPlaceholderModels ? { requiresReasoningPlaceholderModels } : {}),
-    ...(reasoningSplitModels ? { reasoningSplitModels } : {}),
-    ...(thinkingToggleModels ? { thinkingToggleModels } : {}),
-    ...(thinkingBudgetModels ? { thinkingBudgetModels } : {}),
   };
   applyDirectReasoningEffortContracts(registryEntry, resolved, provider);
   return resolved;

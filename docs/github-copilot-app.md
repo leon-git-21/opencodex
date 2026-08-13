@@ -40,9 +40,7 @@ provider that uses a Copilot subscription as a backend.
 | Method | Path | Role |
 | --- | --- | --- |
 | `GET` | `/v1/models` | Model discovery (OpenAI list shape) |
-| `POST` | `/v1/chat/completions` | Chat turns (stream + non-stream) |
 
-OpenCodex translates Chat Completions into its internal Responses path, so all
 existing providers, routing, OAuth, and sidecars apply.
 
 ## Supported fields
@@ -50,19 +48,15 @@ existing providers, routing, OAuth, and sidecars apply.
 The compatibility surface supports `model`, `messages`, `stream`, function tools
 and tool choice, token limits, temperature/top-p/stop, reasoning effort, parallel
 tool calls, prompt cache keys, metadata, and `response_format` on native Responses
-routes. Routed `openai-chat` models reject `response_format` with HTTP 400 because
-their structured-output support is not verified. Other Chat Completions fields,
 including penalties, `n`, and logprobs, are not currently supported.
 
 ## Troubleshooting
 
 - **No models configured** — ensure the proxy is up, base URL ends with `/v1`
-  (not `/v1/chat/completions`), and `GET /v1/models` returns a non-empty `data`
   array. Add/enable providers in the OpenCodex dashboard, then sync again.
 - **401** — remote (non-loopback) binds require the OpenCodex admission token in
   `x-opencodex-api-key`. `Authorization` remains the upstream identity for native
   direct-account mode.
-- **404 on chat** — older OpenCodex builds lacked `/v1/chat/completions`; upgrade
   to a build that includes this surface.
 - **Model ids with `/`** — prefer the namespaced `provider/model` form returned
   by `/v1/models`. If a client rejects slashes, add the model by an alias id you

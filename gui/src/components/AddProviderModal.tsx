@@ -47,7 +47,7 @@ export default function AddProviderModal({
 }) {
   const t = useT();
   const fallbackPresets = useMemo<Preset[]>(() => [
-    { id: "custom", label: t("modal.customProvider"), adapter: "openai-chat", baseUrl: "", auth: "key" },
+    { id: "custom", label: t("modal.customProvider"), adapter: "openai-responses", baseUrl: "", auth: "key" },
   ], [t]);
   const [state, dispatch] = useReducer(
     addProviderModalReducer,

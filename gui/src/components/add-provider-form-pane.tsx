@@ -67,7 +67,7 @@ export function AddProviderFormPane({
       {!isReservedForward && <>
         <AddProviderField label={t("modal.adapter")}>
           <select className="input" value={form.adapter} onChange={e => onFormChange({ ...form, adapter: e.target.value })}>
-            {["openai-responses", "openai-chat", "anthropic", "google", "azure-openai", "cursor"].map(a => <option key={a} value={a}>{a}</option>)}
+            {["openai-responses", "anthropic", "google", "azure-openai", "cursor"].map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         </AddProviderField>
         {preset.baseUrlChoices && preset.baseUrlChoices.length > 0 ? (

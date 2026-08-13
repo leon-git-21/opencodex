@@ -33,12 +33,6 @@ Codex CLI / TUI / App / SDK
   -> upstream provider
 ```
 
-Responses is the primary surface. The same listener also answers Anthropic-shaped `/v1/messages`
-and OpenAI-shaped `/v1/chat/completions`. On the routed path those are inbound translations onto the
-same routing and adapter bridge rather than separate products; `/v1/messages` additionally has a
-native Anthropic passthrough branch that forwards without translation. The Live/Realtime surface is
-different in kind — it resolves an OpenAI/ChatGPT relay and forwards to it directly, without the
-adapter bridge.
 
 The default install keeps native OpenAI/ChatGPT passthrough working through one option-aware
 `openai` provider. Pool is the default and selects across main plus added accounts; Direct uses only

@@ -1,10 +1,8 @@
 ---
 title: Proxy API Formats
-description: Wire-level reference for the Responses, Chat Completions, Anthropic Messages, model catalog, WebSocket, realtime, and compaction surfaces.
 ---
 
 opencodex presents one local proxy in several client dialects. A Codex client can speak the
-Responses API, an OpenAI-compatible app can speak Chat Completions, and Claude Code can speak
 Anthropic Messages without requiring every upstream provider to implement every format.
 
 The normal translation path is:
@@ -25,7 +23,6 @@ should select among several targets.
 | Client surface | Endpoint | Successful non-stream result | Successful stream or socket result |
 | --- | --- | --- | --- |
 | OpenAI Responses | `POST /v1/responses` | Responses JSON | Responses SSE, or Responses JSON text frames over WebSocket |
-| OpenAI Chat Completions | `POST /v1/chat/completions` | `chat.completion` JSON | `chat.completion.chunk` SSE ending in `[DONE]` |
 | Anthropic Messages | `POST /v1/messages` | Anthropic `message` JSON | Anthropic Messages SSE |
 | Anthropic token count | `POST /v1/messages/count_tokens` | `{ "input_tokens": number }` | Not applicable |
 | Model discovery | `GET /v1/models` | One of three catalog contracts | Not applicable |
@@ -138,30 +135,6 @@ When WebSockets are disabled, an upgrade attempt receives HTTP 426 with code
 session. It is not a failed model turn.
 :::
 
-## `POST /v1/chat/completions`
-
-This endpoint accepts OpenAI-compatible Chat Completions requests with a required `model` and a
-non-empty `messages` array. It translates system, user, assistant, and tool messages into internal
-Responses items; translates function tools, tool choice, images, reasoning effort, and supported
-response formats; runs the normal Responses routing pipeline; then translates the result back.
-
-Structured output is part of that translation: `response_format` with `json_object` or
-`json_schema` is forwarded to routed `openai-chat` models. On `POST /v1/responses` the
-equivalent request field is `text.format`: native Responses routes preserve it in the raw
-Responses body, and it is translated to `response_format` when the model routes to an
-`openai-chat` provider. A model listed in the provider's `noStructuredOutputModels` omits
-`response_format` on that chat wire; sibling models keep the translation. Unclassified backends
-receive the field and return their own error instead of the proxy guessing their capability.
-
-Non-streaming output has `object: "chat.completion"`. Streaming output uses SSE objects with
-`object: "chat.completion.chunk"`, choice deltas, a terminal choice with `finish_reason`, and
-`data: [DONE]`. Tool-call and usage information are translated back where the source events carry
-them.
-
-Because the internal execution path is Responses-based, a provider adapter can impose a narrower
-feature set. For example, a request feature that cannot be represented by the selected adapter is
-returned as an error instead of silently changing its meaning.
-
 ## `POST /v1/messages` and `count_tokens`
 
 These endpoints speak the Anthropic Messages dialect used by Claude Code and compatible clients.
@@ -253,7 +226,6 @@ use the matrix below. “Dedicated” means `X-OpenCodex-API-Key`; the other col
 | --- | --- | --- | --- |
 | `/v1/responses` HTTP and WebSocket | Required | Rejected for proxy admission | Rejected |
 | `/v1/responses/compact` | Required | Rejected for proxy admission | Rejected |
-| `/v1/chat/completions` | Required | Rejected for proxy admission | Rejected |
 | `/v1/messages` and `/v1/messages/count_tokens` | Accepted | Accepted | Accepted |
 | `/v1/models` | Accepted | Accepted | Accepted |
 | `/v1/live`, `/v1/realtime/calls`, and sideband joins | Accepted | Accepted | Accepted |

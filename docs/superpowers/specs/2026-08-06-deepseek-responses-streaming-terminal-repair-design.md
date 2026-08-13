@@ -59,7 +59,6 @@ for regressions in terminal delivery.
 
 ### Out of scope
 
-- Changing Chat Completions behavior for DeepSeek, Claude Code, or other
   OpenAI-compatible clients.
 - Changing the global 30-second bounded-JSON inactivity limit.
 - Removing the transport-neutral bounded-JSON capability; other providers may
@@ -275,7 +274,6 @@ Tests use an injected clock/timer seam rather than wall-clock sleeps.
 5. UUID message and reasoning ids remain normalized consistently in added,
    delta, done, and synthetic terminal payloads.
 6. Chat and Anthropic inbound requests continue to use
-   `/chat/completions` with no terminal repair activation.
 
 ### Verification gates
 
@@ -313,5 +311,4 @@ behavior.
 - Function calls remain executable and continuation state retains completed
   reasoning and output items.
 - HTTP/SSE and WebSocket behavior agree.
-- Existing providers and DeepSeek Chat Completions behavior remain unchanged.
 - Focused and full repository verification gates pass.

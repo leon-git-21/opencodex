@@ -35,11 +35,6 @@ export interface DerivedKeyLoginProvider {
   noTopPModels?: string[];
   noPenaltyModels?: string[];
   autoToolChoiceOnlyModels?: string[];
-  preserveReasoningContentModels?: string[];
-  requiresReasoningPlaceholderModels?: string[];
-  reasoningSplitModels?: string[];
-  thinkingToggleModels?: string[];
-  thinkingBudgetModels?: string[];
   escapeBuiltinToolNames?: boolean;
   googleMode?: "ai-studio" | "vertex" | "cloud-code-assist";
   project?: string;
@@ -110,13 +105,9 @@ function cloneNestedRecord(input: Record<string, Record<string, string>>): Recor
   return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, { ...value }]));
 }
 
-function sameStringArray(left: readonly string[] | undefined, right: readonly string[]): boolean {
-  return left?.length === right.length && left.every((value, index) => value === right[index]);
-}
-
 type DirectReasoningEffortOverrides = Pick<
   OcxProviderConfig,
-  "thinkingBudgetModels" | "modelReasoningEfforts" | "modelDefaultReasoningEfforts" | "modelReasoningEffortMap"
+  "modelReasoningEfforts" | "modelDefaultReasoningEfforts" | "modelReasoningEffortMap"
 >;
 
 function fillFoldedModelDefault<T>(
@@ -156,18 +147,6 @@ export function applyDirectReasoningEffortContracts(
   if (!models || models.length === 0) return;
 
   for (const model of models) {
-    // Old generated presets persisted the direct model at the front of the registry's budget
-    // list. Routing merges registry-first, which moves that one stale entry to the end. Repair
-    // only those two exact generated shapes; any partial, reordered, or case-varied list is a
-    // deliberate user value and remains untouched.
-    const currentBudgetModels = entry.thinkingBudgetModels ?? [];
-    const staleSeedShape = [model, ...currentBudgetModels];
-    const staleRoutedShape = [...currentBudgetModels, model];
-    if (sameStringArray(explicit.thinkingBudgetModels, staleSeedShape)
-      || sameStringArray(explicit.thinkingBudgetModels, staleRoutedShape)) {
-      prov.thinkingBudgetModels = [...currentBudgetModels];
-    }
-
     const efforts = entry.modelReasoningEfforts?.[model];
     prov.modelReasoningEfforts = fillFoldedModelDefault(
       prov.modelReasoningEfforts,
@@ -238,8 +217,6 @@ export function providerConfigSeed(entry: ProviderRegistryEntry): OcxProviderCon
     ...(entry.noTopPModels ? { noTopPModels: [...entry.noTopPModels] } : {}),
     ...(entry.noPenaltyModels ? { noPenaltyModels: [...entry.noPenaltyModels] } : {}),
     ...(entry.parallelToolCalls !== undefined ? { parallelToolCalls: entry.parallelToolCalls } : {}),
-    ...(entry.promptCacheKey !== undefined ? { promptCacheKey: entry.promptCacheKey } : {}),
-    ...(entry.chatServiceTier !== undefined ? { chatServiceTier: entry.chatServiceTier } : {}),
     ...(entry.responsesCustomToolsRequireFunction !== undefined
       ? { responsesCustomToolsRequireFunction: entry.responsesCustomToolsRequireFunction }
       : {}),
@@ -249,11 +226,6 @@ export function providerConfigSeed(entry: ProviderRegistryEntry): OcxProviderCon
       ? { requiresAdjacentResponsesToolResults: entry.requiresAdjacentResponsesToolResults }
       : {}),
     ...(entry.autoToolChoiceOnlyModels ? { autoToolChoiceOnlyModels: [...entry.autoToolChoiceOnlyModels] } : {}),
-    ...(entry.preserveReasoningContentModels ? { preserveReasoningContentModels: [...entry.preserveReasoningContentModels] } : {}),
-    ...(entry.requiresReasoningPlaceholderModels ? { requiresReasoningPlaceholderModels: [...entry.requiresReasoningPlaceholderModels] } : {}),
-    ...(entry.reasoningSplitModels ? { reasoningSplitModels: [...entry.reasoningSplitModels] } : {}),
-    ...(entry.thinkingToggleModels ? { thinkingToggleModels: [...entry.thinkingToggleModels] } : {}),
-    ...(entry.thinkingBudgetModels ? { thinkingBudgetModels: [...entry.thinkingBudgetModels] } : {}),
     ...(entry.escapeBuiltinToolNames !== undefined ? { escapeBuiltinToolNames: entry.escapeBuiltinToolNames } : {}),
     ...(entry.googleMode ? { googleMode: entry.googleMode } : {}),
     ...(entry.project ? { project: entry.project } : {}),
@@ -295,11 +267,6 @@ export function deriveKeyLoginMap(): Record<string, DerivedKeyLoginProvider> {
       ...(entry.noTopPModels ? { noTopPModels: [...entry.noTopPModels] } : {}),
       ...(entry.noPenaltyModels ? { noPenaltyModels: [...entry.noPenaltyModels] } : {}),
       ...(entry.autoToolChoiceOnlyModels ? { autoToolChoiceOnlyModels: [...entry.autoToolChoiceOnlyModels] } : {}),
-      ...(entry.preserveReasoningContentModels ? { preserveReasoningContentModels: [...entry.preserveReasoningContentModels] } : {}),
-      ...(entry.requiresReasoningPlaceholderModels ? { requiresReasoningPlaceholderModels: [...entry.requiresReasoningPlaceholderModels] } : {}),
-      ...(entry.reasoningSplitModels ? { reasoningSplitModels: [...entry.reasoningSplitModels] } : {}),
-      ...(entry.thinkingToggleModels ? { thinkingToggleModels: [...entry.thinkingToggleModels] } : {}),
-      ...(entry.thinkingBudgetModels ? { thinkingBudgetModels: [...entry.thinkingBudgetModels] } : {}),
       ...(entry.escapeBuiltinToolNames !== undefined ? { escapeBuiltinToolNames: entry.escapeBuiltinToolNames } : {}),
       ...(entry.googleMode ? { googleMode: entry.googleMode } : {}),
       ...(entry.project ? { project: entry.project } : {}),
@@ -392,7 +359,6 @@ export function enrichProviderFromRegistry(name: string, prov: OcxProviderConfig
     return;
   }
   const explicitDirectReasoning: DirectReasoningEffortOverrides = {
-    thinkingBudgetModels: prov.thinkingBudgetModels,
     modelReasoningEfforts: prov.modelReasoningEfforts,
     modelDefaultReasoningEfforts: prov.modelDefaultReasoningEfforts,
     modelReasoningEffortMap: prov.modelReasoningEffortMap,
@@ -422,8 +388,6 @@ export function enrichProviderFromRegistry(name: string, prov: OcxProviderConfig
   if (!prov.noTopPModels && seed.noTopPModels) prov.noTopPModels = [...seed.noTopPModels];
   if (!prov.noPenaltyModels && seed.noPenaltyModels) prov.noPenaltyModels = [...seed.noPenaltyModels];
   if (prov.parallelToolCalls === undefined && seed.parallelToolCalls !== undefined) prov.parallelToolCalls = seed.parallelToolCalls;
-  if (prov.promptCacheKey === undefined && seed.promptCacheKey !== undefined) prov.promptCacheKey = seed.promptCacheKey;
-  if (prov.chatServiceTier === undefined && seed.chatServiceTier !== undefined) prov.chatServiceTier = seed.chatServiceTier;
   if (prov.responsesCustomToolsRequireFunction === undefined
     && seed.responsesCustomToolsRequireFunction !== undefined) {
     prov.responsesCustomToolsRequireFunction = seed.responsesCustomToolsRequireFunction;
@@ -456,11 +420,6 @@ export function enrichProviderFromRegistry(name: string, prov: OcxProviderConfig
     };
   }
   if (!prov.autoToolChoiceOnlyModels && seed.autoToolChoiceOnlyModels) prov.autoToolChoiceOnlyModels = [...seed.autoToolChoiceOnlyModels];
-  if (!prov.preserveReasoningContentModels && seed.preserveReasoningContentModels) prov.preserveReasoningContentModels = [...seed.preserveReasoningContentModels];
-  if (!prov.requiresReasoningPlaceholderModels && seed.requiresReasoningPlaceholderModels) prov.requiresReasoningPlaceholderModels = [...seed.requiresReasoningPlaceholderModels];
-  if (!prov.reasoningSplitModels && seed.reasoningSplitModels) prov.reasoningSplitModels = [...seed.reasoningSplitModels];
-  if (!prov.thinkingToggleModels && seed.thinkingToggleModels) prov.thinkingToggleModels = [...seed.thinkingToggleModels];
-  if (!prov.thinkingBudgetModels && seed.thinkingBudgetModels) prov.thinkingBudgetModels = [...seed.thinkingBudgetModels];
   if (prov.escapeBuiltinToolNames === undefined && seed.escapeBuiltinToolNames !== undefined) prov.escapeBuiltinToolNames = seed.escapeBuiltinToolNames;
   if (prov.keyOptional === undefined && seed.keyOptional !== undefined) prov.keyOptional = seed.keyOptional;
   if (prov.freeTier === undefined && seed.freeTier !== undefined) prov.freeTier = seed.freeTier;
@@ -522,7 +481,7 @@ function dedupePresets(presets: DerivedProviderPreset[]): DerivedProviderPreset[
 }
 
 function customPreset(): DerivedProviderPreset {
-  return { id: "custom", label: "Custom provider", adapter: "openai-chat", baseUrl: "", auth: "key" };
+  return { id: "custom", label: "Custom provider", adapter: "openai-responses", baseUrl: "", auth: "key" };
 }
 
 function formatInitLabel(entry: ProviderRegistryEntry): string {

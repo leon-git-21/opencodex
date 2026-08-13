@@ -33,7 +33,6 @@ export interface ResolvedPolicyCompatibilitySubjects {
 export function inboundProtocolForWire(inboundWire: InboundWire): string {
   switch (inboundWire) {
     case "responses": return "openai-responses";
-    case "chat": return "openai-chat";
     case "anthropic": return "anthropic-messages";
   }
 }

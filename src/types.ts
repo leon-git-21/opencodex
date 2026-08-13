@@ -202,8 +202,8 @@ export interface OcxTool {
 }
 
 /**
- * Wire name a chat model sees for a tool. Namespaced (MCP) tools are flattened to
- * "<namespace>__<name>" so they survive the chat-completions function-tool format;
+ * Wire name a routed model sees for a tool. Namespaced (MCP) tools are flattened to
+ * "<namespace>__<name>" for transports that require a single function name;
  * the proxy maps this back to {namespace, name} on the return trip (Codex routes MCP
  * calls by an explicit `namespace` field, not by parsing the name).
  */
@@ -277,9 +277,7 @@ export interface OcxRequestOptions {
   promptCacheKey?: string;
   /**
    * Responses `text.format` (json_schema / json_object), preserved for adapters whose
-   * upstream wire has an equivalent. The openai-chat adapter re-nests it as chat
-   * `response_format`, the exact inverse of responseFormatToText in src/chat/inbound.ts.
-   * The native passthrough ignores it (it forwards `_rawBody.text` verbatim) and Kiro
+   * upstream wire has an equivalent. Native passthrough forwards `_rawBody.text` verbatim and Kiro
    * keeps rejecting structured output via `_structuredOutput`.
    */
   textFormat?: {
@@ -1171,15 +1169,6 @@ export interface OcxWebSearchSidecarConfig {
   streamRoutedModelOutput?: boolean;
 }
 
-export interface OpenRouterProviderRouting {
-  /** OpenRouter provider slugs to try first, in priority order. */
-  order?: string[];
-  /** Restrict routing to these OpenRouter provider slugs. */
-  only?: string[];
-  /** Whether OpenRouter may use providers outside `order`. Defaults to OpenRouter's policy. */
-  allowFallbacks?: boolean;
-}
-
 export interface ResponsesItemIdRepairConfig {
   /** Exact `message` item ids that the proxy should rewrite to request-local canonical ids. */
   message?: string[];
@@ -1237,10 +1226,7 @@ export interface OcxProviderConfig {
   mcpMaxSchemaBytes?: number;
   mcpMaxResultBytes?: number;
   /**
-   * Per-model wire override, keyed by the upstream native model id (after namespace
-   * and combo resolution). A single gateway can front models that speak different
-   * wires — Grok needs the Responses API for hosted web_search while a sibling model
-   * is fine on chat completions (#404).
+   * Per-model Responses wire override, keyed by upstream native model id.
    *
    * Only OpenAI-shaped wires may be selected; see MODEL_ADAPTER_OVERRIDE_ALLOWED.
    * Absent or empty means the provider-wide `adapter` applies to everything, exactly
@@ -1342,8 +1328,7 @@ export interface OcxProviderConfig {
   /** Model-specific max input token limits. Values cap auto_compact_token_limit. */
   modelMaxInputTokens?: Record<string, number>;
   /**
-   * Provider-wide fallback for chat-completions `max_tokens` when the caller omits
-   * Responses `max_output_tokens`. Adapters still let an explicit request win.
+   * Provider-wide fallback when the caller omits Responses `max_output_tokens`.
    */
   defaultMaxOutputTokens?: number;
   /** Model-specific fallback output token budgets. Exact/model-pattern entries beat the provider default. */
@@ -1358,15 +1343,11 @@ export interface OcxProviderConfig {
    */
   modelCosts?: Record<string, ProviderCostOverlay>;
   headers?: Record<string, string>;
-  /** Default provider-routing preferences for models sent through the canonical OpenRouter API. */
-  openRouterRouting?: OpenRouterProviderRouting;
-  /** Exact model-id overrides for `openRouterRouting`. Each matching entry replaces the default. */
-  modelOpenRouterRouting?: Record<string, OpenRouterProviderRouting>;
   /**
    * "key" (default): authenticate upstream with `apiKey`.
    * "forward": relay the caller's incoming auth headers verbatim (OAuth passthrough; gpt only).
    * "oauth": resolve a stored OAuth access token (auto-refreshed) and use it as the Bearer key.
-   * Only the openai-responses adapter implements "forward"; openai-chat uses its own key/token.
+   * Only the openai-responses adapter implements "forward".
    * "local": local runtime (Ollama etc.) — no remote key required. Valid only for
    * providers whose registry entry declares authKind "local" (management API enforces).
    */
@@ -1432,8 +1413,7 @@ export interface OcxProviderConfig {
   /** OpenAI-compatible gateway reasoning wire shape. Default sends `reasoning_effort`. */
   reasoningWireFormat?: "gateway-object";
   /**
-   * Model ids that do NOT support a reasoning/thinking parameter. The openai-chat adapter drops
-   * reasoning_effort for these even when Codex selects a reasoning level (e.g. xAI grok-build-0.1).
+   * Model ids that do NOT support a reasoning/thinking parameter.
    */
   noReasoningModels?: string[];
   /** Model ids that reject caller-specified temperature. */
@@ -1442,35 +1422,10 @@ export interface OcxProviderConfig {
   noTopPModels?: string[];
   /** Model ids that reject caller-specified presence/frequency penalty values. */
   noPenaltyModels?: string[];
-  /**
-   * Model ids whose Chat Completions endpoint rejects `response_format`.
-   * Structured-output translation remains enabled by default; this is a narrow
-   * per-model compatibility escape hatch for mixed-capability gateways.
-   */
+  /** Model ids whose upstream rejects structured output. */
   noStructuredOutputModels?: string[];
-  /**
-   * Allow multiple tool calls per completion. DEFAULT-ON for openai-chat providers (the
-   * buffered stream parser assembles interleaved/fragmented multi-call turns safely);
-   * set `false` to force `parallel_tool_calls:false` upstream and drop the catalog's
-   * `supports_parallel_tool_calls` bit for that provider. Non-chat adapters advertise
-   * only on explicit `true`. See devlog/_plan/260709_parallel_tool_calls.
-   */
+  /** Allow multiple tool calls per response when explicitly supported. */
   parallelToolCalls?: boolean;
-  /**
-   * Opt-in: forward `prompt_cache_key` to the upstream `/chat/completions` body.
-   * OpenAI-specific extension; strict backends (Groq, Cerebras, etc.) reject unknown
-   * fields. Default off; only enable for providers that document this parameter.
-   */
-  promptCacheKey?: boolean;
-  /**
-   * Opt-in: forward `service_tier` to the upstream `/chat/completions` body.
-   * OpenAI-specific extension with the same hazard as `promptCacheKey` — strict backends
-   * reject unknown fields, and 66 registry providers share the `openai-chat` adapter, so a
-   * caller-supplied `service_tier` would otherwise turn working requests into upstream 400s.
-   * `supportsServiceTier` is the Responses-wire flag and does not apply here.
-   * Default off; only enable for providers that document this parameter on the chat wire.
-   */
-  chatServiceTier?: boolean;
   /**
    * Provider-local passthrough SSE repair for broken openai-responses gateways that reuse exact
    * placeholder message/reasoning ids or omit the terminal id after a stable added event.
@@ -1479,16 +1434,6 @@ export interface OcxProviderConfig {
   responsesItemIdRepair?: ResponsesItemIdRepairConfig;
   /** Model ids whose tool_choice only accepts `auto` or `none`; forced/named choices are downgraded. */
   autoToolChoiceOnlyModels?: string[];
-  /** Model ids that expect prior assistant `reasoning_content` to be preserved in chat history. */
-  preserveReasoningContentModels?: string[];
-  /**
-   * Model ids whose upstream hard-rejects a tool_call continuation missing
-   * `reasoning_content` (DeepSeek thinking mode: HTTP 400). When the replay
-   * cache misses, the adapter injects a minimal placeholder for these models.
-   * Defaults to `preserveReasoningContentModels` when unset; set `[]` to opt
-   * out explicitly (e.g. MiniMax, where low effort disables thinking).
-   */
-  requiresReasoningPlaceholderModels?: string[];
   /**
    * Opt-in same-target 429 retry policy. Codex itself never retries 429 (it retries 5xx only,
    * openai/codex#30471), and single-key pools have no failover, so the proxy waits and replays
@@ -1496,23 +1441,6 @@ export interface OcxProviderConfig {
    * before any response bytes are relayed, so the replay is lossless.
    */
   retryOn429?: RateLimitRetryPolicy;
-  /**
-   * Model ids whose OpenAI-compatible chat endpoint accepts `reasoning_split: true` and returns
-   * thinking separately in `reasoning_content` / `reasoning_details` instead of visible content.
-   */
-  reasoningSplitModels?: string[];
-  /**
-   * Model ids whose reasoning is a vendor `thinking: {type}` toggle on the
-   * chat-completions wire (MiMo v2.x, GLM 5/5.1 style), NOT an OpenAI `reasoning_effort` ladder.
-   * The openai-chat adapter translates the mapped effort into the thinking toggle for these.
-   */
-  thinkingToggleModels?: string[];
-  /**
-   * Model ids whose reasoning is a `thinking_budget` integer on the chat-completions wire
-   * (Qwen3.x style), NOT an OpenAI `reasoning_effort` ladder. The openai-chat adapter maps the
-   * Codex effort to a budget fraction.
-   */
-  thinkingBudgetModels?: string[];
   /** Anthropic-compatible gateways that need custom tool names escaped on the wire. */
   escapeBuiltinToolNames?: boolean;
   /**
@@ -1595,7 +1523,6 @@ export const OPENAI_PROVIDER_TIER_VERSION = 2 as const;
  * credential threat model first (#404).
  */
 export const MODEL_ADAPTER_OVERRIDE_ALLOWED: ReadonlySet<string> = new Set([
-  "openai-chat",
   "openai-responses",
 ]);
 

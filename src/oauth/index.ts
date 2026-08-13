@@ -7,12 +7,11 @@ import { KiroTokenRefreshError, environmentKiroRoutingMetadata, loginKiro, refre
 import { getAccountCredential, getAccountSet, removeAccount, saveAccountCredential, saveCredential, setActiveAccount, getCredential, credentialGeneration, createOAuthRefreshIntentLock, mergeAccountCredential, markAccountNeedsReauthIfGeneration, readOAuthRefreshIntent, writeOAuthRefreshIntent, markOAuthRefreshIntentStaleOwner, clearOAuthRefreshIntent, normalizeAuthStoreBuffer, OAuthMutationBusyError } from "./store";
 import { loginXai, refreshXaiToken, XAI_LOCAL_CLI_DETACH_WARNING, XaiTokenRequestError } from "./xai";
 import { ANTHROPIC_OAUTH_BETA, AnthropicTokenError, loginAnthropic, refreshAnthropicToken } from "./anthropic";
-import { loginKimi, refreshKimiToken } from "./kimi";
-import { loginNous, NousTokenError, refreshNousToken, clearNousRefreshIntent, RefreshIntentIOError } from "./nous";
+import { NousTokenError, clearNousRefreshIntent, RefreshIntentIOError } from "./nous";
 import { loginChatGPT, refreshChatGPTToken } from "./chatgpt";
 import { loginAntigravity, refreshAntigravityToken } from "./google-antigravity";
 import { loginCursor, refreshCursorToken } from "./cursor";
-import { loginGithubCopilot, refreshGithubCopilotToken, validateCopilotApiBaseUrl } from "./github-copilot";
+import { validateCopilotApiBaseUrl } from "./github-copilot";
 import { loginCommandCode, refreshCommandCodeToken } from "./command-code";
 import { ANTIGRAVITY_REQUEST_UA } from "../adapters/google-antigravity-wire";
 import { deriveOAuthDefaultModel, deriveOAuthProviderConfig } from "../providers/derive";
@@ -189,28 +188,6 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderDef> = {
     // Never generate background refresh traffic for it — grade 20, highest ToS risk.
     defaultRefreshPolicy: "disabled",
   },
-  kimi: {
-    login: (ctrl) => loginKimi(ctrl),
-    refresh: refreshKimiToken,
-    providerConfig: oauthConfig("kimi"),
-    defaultModel: oauthDefaultModel("kimi"),
-  },
-  nous: {
-    // Nous Portal device-grant login (RFC 8628) against portal.nousresearch.com.
-    // The access token is the per-request inference JWT (scope inference:invoke).
-    // Refresh tokens are single-use and rotated server-side on every refresh:
-    // keep background refresh lazy-only (the default) so concurrent refreshes
-    // cannot trip the Portal's token-reuse revocation.
-    login: (ctrl) => loginNous(ctrl),
-    refresh: (rt, signal) => refreshNousToken(rt, signal),
-    providerConfig: oauthConfig("nous"),
-    defaultModel: oauthDefaultModel("nous"),
-    // Single-use rotating refresh tokens must never be background-refreshed
-    // proactively: concurrent refreshes would trip the Portal's reuse
-    // revocation. Anchor the lazy-only default explicitly so it cannot be
-    // silently overridden to proactive.
-    defaultRefreshPolicy: "lazy-only",
-  },
   kiro: {
     login: (ctrl, opts) => loginKiro(ctrl, { forceLogin: opts?.forceLogin }),
     refresh: (rt, signal, credential) => refreshKiroToken(rt, signal, credential),
@@ -228,14 +205,6 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderDef> = {
     refresh: refreshCursorToken,
     providerConfig: oauthConfig("cursor"),
     defaultModel: oauthDefaultModel("cursor"),
-  },
-  "github-copilot": {
-    login: (ctrl) => loginGithubCopilot(ctrl),
-    refresh: (rt, signal) => refreshGithubCopilotToken(rt, signal),
-    providerConfig: oauthConfig("github-copilot"),
-    defaultModel: oauthDefaultModel("github-copilot"),
-    // Unofficial Copilot bridge — keep proactive traffic lazy-only (no background guardian spam).
-    defaultRefreshPolicy: "lazy-only",
   },
   chatgpt: {
     login: loginChatGPT,
@@ -860,13 +829,7 @@ const OAUTH_RECONCILE_FIELDS: (keyof OcxProviderConfig)[] = [
   "noTopPModels",
   "noPenaltyModels",
   "autoToolChoiceOnlyModels",
-  "preserveReasoningContentModels",
 ];
-// `requiresReasoningPlaceholderModels` is deliberately NOT reconciled here: no
-// OAuth preset seeds it, so the delete-when-preset-undefined branch would wipe
-// an explicit user opt-out (`[]`) on every startup. Registry seeds still reach
-// existing rows through enrichProviderFromRegistry, which is fill-only and
-// preserves explicit saved values.
 
 const GOOGLE_ANTIGRAVITY_PROVIDER = "google-antigravity";
 const GOOGLE_ANTIGRAVITY_LIVE_DISCOVERY_VERSION = 2 as const;

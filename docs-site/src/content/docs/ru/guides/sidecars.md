@@ -127,17 +127,6 @@ SSE-событие `response.failed`.
 
 Модель помечается как текстовая для конкретного провайдера:
 
-```json
-{
-  "providers": {
-    "ollama-cloud": {
-      "adapter": "openai-chat",
-      "baseUrl": "https://ollama.com/v1",
-      "noVisionModels": ["glm-5.2", "gpt-oss", "qwen3-coder", "deepseek-v4-pro"]
-    }
-  }
-}
-```
 
 ## Управление из дашборда и отключение
 

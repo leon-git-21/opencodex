@@ -112,17 +112,13 @@ ocx logout <provider>
 | --- | --- | --- | --- |
 | `xai` | `openai-responses` | `https://api.x.ai/v1` | Responses-only for API-key and OAuth traffic; live-first Grok catalog with `grok-4.5` as the fallback default. |
 | `anthropic` | `anthropic` | `https://api.anthropic.com` | Claude models; live model list fetched from `/v1/models`. |
-| `kimi` | `openai-chat` | `https://api.kimi.com/coding/v1` | Kimi K2.7/K2.6/K2.5 coding models. |
-| `nous` | `openai-chat` | `https://inference-api.nousresearch.com/v1` | Nous Research subscription gateway (same backend Hermes Agent uses). Device-grant login against `portal.nousresearch.com`; the access token is the per-request inference JWT. Mixed paid + `:free` model catalog (`tencent/hy3:free`, `stepfun/step-3.7-flash:free`, ...) discovered live from the signed-in account. Refresh tokens are single-use and rotated on every refresh. |
 | `kiro` | `kiro` | `https://runtime.us-east-1.kiro.dev` | Initial login imports the installed, signed-in `kiro-cli` session (on Unix, install with `curl -fsSL https://cli.kiro.dev/install` &#124; `bash`; on Windows PowerShell, use `irm 'https://cli.kiro.dev/install.ps1'` &#124; `iex`; then run `kiro-cli login`). **Add account** logs `kiro-cli` out, starts a fresh browser login that switches the account used by `kiro-cli`, and stores account-scoped profile metadata. Existing OpenCodex accounts are preserved, and cancellation or failure restores the previous `kiro-cli` session. |
 | `google-antigravity` | `google` | `https://daily-cloudcode-pa.googleapis.com` | Google OAuth over the Cloud Code Assist wire. Live discovery uses CCA's authenticated `v1internal:fetchAvailableModels` endpoint and publishes the agent models available to the signed-in account; the maintained catalog remains the fallback. |
 | `cursor` | `cursor` | `https://api2.cursor.sh` | Experimental PKCE login, live HTTP/2 transport, and account-filtered model discovery. |
-| `github-copilot` | `openai-chat` | `https://api.githubcopilot.com` | Experimental. GitHub device flow + `copilot_internal` exchange (VS Code OAuth client). Requires an active Copilot subscription; not an official third-party API. |
 
 After a terminal Nous refresh failure, run `ocx login nous` to reauthenticate.
 
 For the canonical Kimi Coding Plan presets (`kimi` account login and `kimi-code` API key),
-opencodex forwards only a caller-supplied stable `prompt_cache_key` to the Chat Completions request;
 it never generates one. Kimi documents a stable session/task key as required to improve Code Plan
 cache hit rates, while requests without a key remain keyless. If an opted-in upstream rejects the
 field, opencodex does not strip it and retry or mutate saved configuration. Other providers remain
@@ -238,13 +234,6 @@ opencodex ships 79 built-in presets: 67 key-based, eight OAuth, three local, and
 ChatGPT-forward preset. The dashboard's **Add provider** picker opens a key provider's dashboard,
 validates the key, and stores it; validation is provider-specific. Notable entries:
 
-**ClinePass** uses a Cline API key with the [official subscription catalog](https://docs.cline.bot/getting-started/clinepass)
-and [Chat Completions endpoint](https://docs.cline.bot/api/chat-completions), operated by Cline Bot Inc. under
-[Cline's terms](https://cline.bot/tos). A routed id such as `cline-pass/cline-pass/kimi-k3` is
-intentional: the first segment selects the opencodex provider, while `cline-pass/kimi-k3` is the
-full model slug sent upstream. ClinePass quota is shared by the account across rolling 5-hour,
-weekly, and monthly limits. opencodex currently advertises the live-verified `low` reasoning tier;
-higher requested tiers clamp to `low` until the gateway publishes or verifies a wider ladder.
 
 **Cline** is the same API key and endpoint on pay-as-you-go usage billing across 100+ models
 (OpenRouter-style ids like `anthropic/claude-sonnet-4-6`). Cline's promotional free models are only
@@ -307,13 +296,6 @@ headers. That is separate from the keyless desktop quota OpenCode advertises
 synthetic `Retry-After`; an upstream `Retry-After` still takes precedence. Same-key
 wait-and-retry remains opt-in via [`retryOn429`](/reference/configuration/).
 
-Most use the `openai-chat` adapter with a bearer key; a few that expose only an Anthropic-compatible
-endpoint (e.g. **Xiaomi MiMo**) use the `anthropic` adapter (`x-api-key`).
-Volcengine Agent Plan uses its native Responses endpoint through `openai-responses`.
-The built-in DeepSeek preset also routes `deepseek-v4-flash` over its native Responses endpoint and
-keeps upstream SSE streaming enabled. If that model finishes every output item but omits the final
-Responses event, opencodex applies a five-second model-scoped grace repair; malformed or partial
-streams close as incomplete rather than being reported as successful.
 
 > **Three Volcengine billing routes:** `volcengine` is the pay-as-you-go Ark API,
 > `volcengine-coding-plan` consumes Coding Plan quota, and `volcengine-agent-plan` consumes Agent
@@ -339,10 +321,6 @@ and 128 raw rows. Because that catalog is public, it cannot prove a supplied key
 requests still use the configured Bearer key. User-deployed custom Chute hosts and Chutes' non-LLM
 APIs remain custom-provider territory. Create a key from the [Chutes dashboard](https://chutes.ai/auth/start).
 
-**DeepInfra discovery.** The key-based `deepinfra` OpenAI Chat Completions provider uses the
-`openai-chat` adapter with a Bearer API key. Its registry-owned model-list URL keeps only rows tagged
-`chat`, preserves slash-containing native model ids, and caps live discovery at 512 KiB and 512 raw
-rows. Create keys in [DeepInfra's dashboard](https://deepinfra.com/dash/api_keys).
 
 **Hyperbolic discovery.** The preset reads `/v1/models` with the configured bearer key, preserves
 slash-containing native model ids, and caps live discovery at 256 KiB and 256 raw rows. It covers
@@ -381,12 +359,10 @@ discovery at 512 KiB and 512 raw rows. Dedicated deployment hosts are out of sco
 [Nebius Token Factory](https://tokenfactory.nebius.com).
 **DigitalOcean discovery.** The preset uses a model access key against the fixed shared Serverless
 Inference host and intersects the authenticated `/v1/models` response with DigitalOcean's
-docs-backed Chat Completions allowlist. Unknown, Responses-only, embedding, and media-generation
 ids fail closed. Discovery is capped at 256 KiB and 256 raw rows; agent-specific and dedicated
 hosts are out of scope. Create a key in the [DigitalOcean Control Panel](https://cloud.digitalocean.com/model-studio/manage-keys).
 
 **Scaleway discovery.** The preset intersects the authenticated model list with Scaleway's
-documented Serverless Chat Completions allowlist. Unknown, Responses-only, embedding,
 transcription, and other media-model ids fail closed; discovery is capped at 128 KiB and 128 raw
 rows. It uses the default Project's shared endpoint; project-qualified URLs and dedicated
 deployments require a custom provider. Create an API key in the
@@ -400,14 +376,6 @@ tens-of-thousands-model catalog is never downloaded or cached in full. Because `
 individual plans for interactive/prototyping use; arbitrary applications require a Scale plan.
 Create a key in the [Featherless dashboard](https://featherless.ai/account/api-keys).
 
-**Novita discovery.** The key-based preset uses the `openai-chat` adapter and sends its Bearer key
-only to Novita's fixed OpenAI-compatible host. Its public model list is filtered to rows that report
-both `model_type: chat` and the `chat/completions` endpoint, with discovery capped at 512 KiB and 256
-raw rows. Model ids must be preserved exactly as Novita returns them, including slash-delimited ids,
-and must not be normalized or rewritten before routing. Because the catalog is public, login reports
-the key as unverifiable instead of treating a successful list response as proof. Model capabilities
-vary, so the preset does not advertise provider-wide parallel tool calls or OpenAI `reasoning_effort`.
-Create a key in [Novita's key manager](https://novita.ai/settings/key-management).
 
 > **Baseten scope:** The preset covers Baseten's shared [Model APIs](https://docs.baseten.co/inference/model-apis/overview)
 > only. Use a personal [API key](https://docs.baseten.co/organization/api-keys) for local use, or a team key
@@ -417,25 +385,6 @@ Create a key in [Novita's key manager](https://novita.ai/settings/key-management
 
 ### A6API credit quota
 
-A custom `openai-chat` provider using `authMode: "key"` and the canonical
-`https://api.a6api.com` or `https://api.a6api.com/v1` base URL receives an A6API credit meter in
-the dashboard and from `ocx account refresh <provider>`. The provider name is arbitrary; detection
-uses the canonical HTTPS endpoint. The meter converts A6API token units into USD using the account's
-hard credit limit and displays the percentage consumed plus remaining credit. Token expiration is
-not shown as a quota reset because expiration does not imply that credit replenishes.
-
-```json
-{
-  "providers": {
-    "my-a6": {
-      "adapter": "openai-chat",
-      "authMode": "key",
-      "baseUrl": "https://api.a6api.com/v1",
-      "apiKey": "${A6API_API_KEY}"
-    }
-  }
-}
-```
 
 Quota probes send only the active key to the canonical A6API host and reject redirects. Malformed,
 negative, or internally inconsistent billing totals produce no report rather than a misleading bar.
@@ -479,25 +428,6 @@ The native GPT-5.6 entries preserve the pinned upstream reasoning ladders (for e
 paths remain upstream-gated; Cursor's live discovery additionally filters its static seed to models
 the logged-in account can use.
 
-:::note[Gateways & subscription proxies]
-A provider is included when opencodex has a matching wire adapter, **not** based on whether it is an
-"agent" product. The current adapter ids are `openai-chat`, `openai-responses`, `anthropic`, `google`
-(AI Studio, Vertex, and Antigravity/Cloud Code Assist modes), `azure` / `azure-openai`, `kiro`, and
-`cursor`. A proprietary API without one of these implementations, such as native Amazon Bedrock,
-is not supported directly.
-**GitHub Copilot** is an OAuth provider (`ocx login github-copilot`) that exchanges a GitHub
-device-flow login for a short-lived Copilot API token — not a pasted API key. **GitLab Duo** remains
-a key/subscription-token gateway on its OpenAI-compatible endpoint. **Cloudflare AI
-Gateway** needs your account + gateway ids filled into the URL.
-
-Copilot fronts a mixed-wire catalog: its GPT-5 family (`gpt-5.3-codex`, `gpt-5.4`,
-`gpt-5.4-mini`, `gpt-5.5`, `gpt-5.6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`) rejects
-`/chat/completions` for agent traffic, so opencodex routes those models over the
-Responses API by built-in default while every other Copilot model stays on chat
-completions. The precedence is: hard wire pin → your explicit
-[`modelAdapters`](/reference/configuration/providers/) entry → registry default →
-provider-wide adapter. To opt a model without a built-in default (for example
-`gpt-5.4-nano`) into Responses, set `"modelAdapters": { "gpt-5.4-nano": "openai-responses" }`.
 
 Cursor is tracked separately as an experimental adapter. `adapter: "cursor"` appears in `ocx init`
 and the dashboard Add Provider picker as an experimental local config entry with Cursor's static
@@ -539,10 +469,6 @@ Point opencodex at a local OpenAI-compatible server — usually with a blank key
 
 ## Any OpenAI-compatible endpoint
 
-If a provider speaks Chat Completions, the `openai-chat` adapter handles it — choose **Custom** in the
-dashboard or `custom` in `ocx init` and enter the base URL. See the
-[Configuration reference](/reference/configuration/) for every provider field
-(`headers`, `noReasoningModels`, `noVisionModels`, `models`, …).
 
 ## Rate limits in the providers overview
 

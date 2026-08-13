@@ -103,7 +103,6 @@ function classifyHostname(hostname: string): "local" | "private" | null {
  * `azure-openai`); `kiro` and `mimo-free` send/delegate tool calls.
  */
 const TOOL_CAPABLE_ADAPTERS = new Set([
-  "openai-chat",
   "openai-responses",
   "anthropic",
   "cursor",
@@ -111,7 +110,6 @@ const TOOL_CAPABLE_ADAPTERS = new Set([
   "azure-openai",
   "azure",
   "kiro",
-  "mimo-free",
   "command-code",
 ]);
 

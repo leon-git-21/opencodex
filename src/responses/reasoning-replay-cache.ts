@@ -5,7 +5,7 @@
  * DeepSeek thinking mode requires the assistant's original `reasoning_content`
  * to be replayed on every continuation of a tool-call turn. The bridge records
  * the raw reasoning here when it closes a reasoning block and a tool call
- * follows; the openai-chat adapter re-attaches it when a `tool_calls`
+ * follows; a routed adapter may re-attach it when a tool call
  * assistant message is about to serialize without thinking parts (compacted
  * history, lost assistant turn, orphan-repaired tool results).
  *

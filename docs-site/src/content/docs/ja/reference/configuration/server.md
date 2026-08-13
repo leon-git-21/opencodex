@@ -48,7 +48,6 @@ x-opencodex-api-key: your-secret-token
 |エンドポイント | `Authorization: Bearer` | `x-opencodex-api-key` | `x-api-key` |
 | --- | --- | --- | --- |
 | `/v1/responses` |受け入れられません | **必須** |受け入れられません |
-| `/v1/chat/completions` |受け入れられません | **必須** |受け入れられません |
 | `/v1/messages` |受け入れられました |受け入れられました |受け入れられました |
 | `/v1/messages/count_tokens` |受け入れられました |受け入れられました |受け入れられました |
 | `/v1/models` |受け入れられました |受け入れられました |受け入れられました |

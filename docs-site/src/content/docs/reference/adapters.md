@@ -23,40 +23,12 @@ adapter own retries/timeouts, while `runTurn` supports transports that cannot be
 HTTP fetch followed by one response stream. [`bridge.ts`](/reference/architecture/#the-bridge)
 then turns the events into Responses SSE.
 
-## `openai-chat`
-
-**Targets:** OpenAI **Chat Completions** (`POST {baseUrl}/chat/completions`) and every compatible
-provider — xAI, Kimi, DeepSeek, GLM, Groq, OpenRouter, Ollama (local & cloud), and more.
-**Auth:** `key` (Bearer).
-
-- Converts internal messages to OpenAI roles; maps tools to `{type:"function", function:{…}}` and
-  `tool_choice` (`auto`/`none`/`required` or a named function).
-- **Tool-result images** ride in a follow-up user vision message (`image_url` parts) released once
-  the tool round closes, since `role:"tool"` content is text-only; the `[image]` marker stays in the
-  tool message as the anchor.
-- **Rewrites Codex's GPT-5 identity prompt** to a model-agnostic intro so routed models don't claim to
-  be OpenAI.
-- **Clamps `reasoning_effort`** to the model's advertised subset when an exact tier is unavailable;
-  `xhigh` and `max` remain distinct labels unless a provider explicitly configures an alias. The
-  adapter **omits it entirely** for ids in `provider.noReasoningModels`.
-- Streams `delta.content` (text), `delta.reasoning_content` (thinking), and `delta.tool_calls[]`;
-  collects `usage`.
-- ClinePass uses the live-verified gateway format `reasoning: { enabled: true, effort: "low" }`
-  (or `{ enabled: false }` when reasoning is disabled); its public API docs do not currently specify
-  this request shape. The adapter clamps other effort requests to the verified `low` tier, accepts
-  reasoning deltas from either `delta.reasoning_content` or `delta.reasoning`, requests streamed
-  usage with `stream_options.include_usage`, and reads usage from non-stream response envelopes.
-
 ## `openai-responses`
 
 **Targets:** the OpenAI **Responses API**. **`passthrough: true`** — forwards the raw request body and
 streams the response back **untranslated**.
 **Auth:** `forward` (relay the caller's headers) or `key`.
 
-For `key` auth, [`retryOn429`](/reference/configuration/) applies here too: a pre-stream 429
-waits and replays the identical request on the same key before any other handling, exactly like
-the translated `openai-chat` / Anthropic request path. Custom `runTurn` transports are not part
-of the HTTP retry loop.
 
 - DeepSeek's stateless Responses parser receives provider-scoped history normalization: hook-injected
   context moves after an unambiguous tool-call/result batch. Parallel calls remain grouped before
@@ -79,7 +51,6 @@ of the HTTP retry loop.
   maps reasoning effort to a budget (minimal 1024 … max 32000), then computes a safe `max_tokens` with
   output headroom, and **drops `temperature`/`top_p`** when thinking is enabled (Anthropic forbids
   them there).
-- **Structured output:** Responses `text.format` and Chat Completions `response_format` requests
   with `type: "json_schema"` become Anthropic `output_config.format`. The format merges into an
   existing adaptive-thinking output configuration, preserving a compatible `output_config.effort`.
   Routed Anthropic Messages requests preserve the same format through stored-OAuth translation.

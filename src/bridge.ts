@@ -433,11 +433,10 @@ export function bridgeToResponsesSSE(
         retainFinishedItem(item as OutputItem, bytesOf(encrypted), "reasoning");
         outputIndex++;
       };
-      // hideThinkingSummary for RAW reasoning (openai-chat reasoning_content, kiro tags): no
+      // hideThinkingSummary for raw provider reasoning: no
       // visible reasoning item is emitted — the app renders nothing, so tool cells keep grouping
       // like native models — but the text still round-trips in a txt-only ocxr1 envelope so
-      // preserveReasoningContentModels replay (GLM interleaved thinking) keeps working. Direct
-      // encodeReasoningEnvelope: takeReasoningEnvelope's sig/red guard would drop txt-only.
+      // encodeReasoningEnvelope keeps this provider text round-trippable.
       let hiddenRawReasoningText = "";
       let hiddenRawReasoningBytes = 0;
       // Raw reasoning text flushed most recently, waiting for the tool call it
@@ -514,9 +513,7 @@ export function bridgeToResponsesSSE(
 
       const closeCurrentMessage = (inferredPhase?: OcxMessagePhase) => {
         if (!currentMsg) return;
-        // Chat Completions has no message-phase field. Keep its live item provisional, then
-        // classify it only when the next adapter event proves whether this text led into more
-        // work or completed the turn. Explicit adapter phases always outrank this inference.
+        // Keep unphased provider output provisional until the next event classifies it.
         const phase = currentMsg.phase ?? inferredPhase;
         // Bind any pending web-search citations to this assistant message (then they clear).
         const annotations = takeWebAnnotations();
@@ -834,8 +831,7 @@ export function bridgeToResponsesSSE(
               if (currentRawReasoning) closeCurrentRawReasoning();
               flushHiddenRawReasoning();
               // Reasoning consumed by a REAL text turn, not a tool call: no cache target.
-              // Empty text deltas must not wipe reasoning that precedes a tool call
-              // (chat-completions providers emit empty content deltas mid-tool-turn).
+              // Empty text deltas must not wipe reasoning that precedes a tool call.
               if (event.text.length > 0) rawReasoningForNextToolCall = "";
               if (currentToolCall) closeCurrentToolCall();
               // Only flush on an explicit phase change. A later delta that omits `phase` must

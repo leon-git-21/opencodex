@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { providerConfigSeed } from "../src/providers/derive";
 import { getProviderRegistryEntry } from "../src/providers/registry";
 import { resolveProviderTransport, XAI_GROK_CLI_BASE_URL } from "../src/providers/xai-transport";
-import { routedProviderConfig } from "../src/router";
 import { resolveWireProtocolOverride } from "../src/server/adapter-resolve";
 import { handleResponses } from "../src/server/responses/core";
 import type { OcxConfig, OcxProviderConfig } from "../src/types";
@@ -17,7 +16,7 @@ const GROK_MODELS = [
   "grok-composer-2.5-fast",
 ] as const;
 
-const INBOUNDS = ["responses", "chat", "anthropic"] as const;
+const INBOUNDS = ["responses", "anthropic"] as const;
 
 function xaiProvider(authMode: "oauth" | "key" = "key"): OcxProviderConfig {
   return {
@@ -40,22 +39,6 @@ describe("xAI is Responses-only", () => {
     }
   });
 
-  test("a persisted pre-upgrade chat config is canonicalized to Responses", () => {
-    const stale: OcxProviderConfig = {
-      adapter: "openai-chat",
-      baseUrl: "https://api.x.ai/v1",
-      authMode: "oauth",
-      apiKey: "oauth-token",
-      defaultModel: "grok-4.5",
-    };
-
-    expect(routedProviderConfig("xai", stale)).toMatchObject({
-      adapter: "openai-responses",
-      baseUrl: "https://api.x.ai/v1",
-      authMode: "oauth",
-    });
-  });
-
   test("OAuth keeps the Grok subscription endpoint without changing the Responses wire", () => {
     const effective = resolveProviderTransport("xai", xaiProvider("oauth"));
 
@@ -72,7 +55,7 @@ describe("xAI never reaches Chat Completions", () => {
   const originalFetch = globalThis.fetch;
   afterEach(() => { globalThis.fetch = originalFetch; });
 
-  async function drive(inboundWire: "responses" | "chat" | "anthropic"): Promise<string[]> {
+  async function drive(inboundWire: "responses" | "anthropic"): Promise<string[]> {
     const urls: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       urls.push(String(input));

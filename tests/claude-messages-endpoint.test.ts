@@ -67,25 +67,24 @@ afterEach(() => {
   if (testDir) rmSync(testDir, { recursive: true, force: true });
 });
 
-function mockChatUpstream() {
-  return mockChatUpstreamCapturing().server;
+function mockResponsesUpstream() {
+  return mockResponsesUpstreamCapturing().server;
 }
 
-function mockChatUpstreamCapturing() {
+function mockResponsesUpstreamCapturing() {
   const captured: Array<Record<string, unknown>> = [];
   const server = Bun.serve({
     port: 0,
     async fetch(req) {
       const url = new URL(req.url);
-      if (!url.pathname.endsWith("/chat/completions")) {
+      if (!url.pathname.endsWith("/responses")) {
         return Response.json({ error: { message: `unexpected path ${url.pathname}` } }, { status: 404 });
       }
       try { captured.push(await req.json() as Record<string, unknown>); } catch { /* keep streaming */ }
       const frames = [
-        `data: ${JSON.stringify({ choices: [{ index: 0, delta: { role: "assistant", content: "Hello" } }] })}\n\n`,
-        `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: " from mock" } }] })}\n\n`,
-        `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 12, completion_tokens: 3 } })}\n\n`,
-        "data: [DONE]\n\n",
+        `event: response.output_item.added\ndata: ${JSON.stringify({ type: "response.output_item.added", output_index: 0, item: { type: "message", id: "msg_mock", status: "in_progress", role: "assistant", content: [] } })}\n\n`,
+        `event: response.output_text.delta\ndata: ${JSON.stringify({ type: "response.output_text.delta", item_id: "msg_mock", output_index: 0, content_index: 0, delta: "Hello from mock" })}\n\n`,
+        `event: response.completed\ndata: ${JSON.stringify({ type: "response.completed", response: { id: "resp_mock", status: "completed", model: "test-model", output: [{ type: "message", id: "msg_mock", status: "completed", role: "assistant", content: [{ type: "output_text", text: "Hello from mock", annotations: [] }] }], usage: { input_tokens: 12, output_tokens: 3, total_tokens: 15 } } })}\n\n`,
       ];
       return new Response(frames.join(""), { headers: { "Content-Type": "text/event-stream" } });
     },
@@ -98,14 +97,14 @@ function mockConfig(baseUrl: string, claudeCode?: OcxConfig["claudeCode"]): OcxC
     port: 0,
     defaultProvider: "mock",
     providers: {
-      mock: { adapter: "openai-chat", baseUrl, apiKey: "k", allowPrivateNetwork: true },
+      mock: { adapter: "openai-responses", baseUrl, apiKey: "k", allowPrivateNetwork: true },
     },
     ...(claudeCode ? { claudeCode } : {}),
   } as OcxConfig;
 }
 
 test("POST /v1/messages?beta=true streams an Anthropic-shaped turn end to end", async () => {
-  const upstream = mockChatUpstream();
+  const upstream = mockResponsesUpstream();
   saveConfig(mockConfig(`${upstream.url.toString().replace(/\/$/, "")}/v1`));
   const server = startServer(0);
   try {
@@ -171,7 +170,7 @@ test("POST /v1/messages?beta=true streams an Anthropic-shaped turn end to end", 
 }, { timeout: SERVER_BUDGET_MS });
 
 test("non-streaming /v1/messages returns an Anthropic message JSON", async () => {
-  const upstream = mockChatUpstream();
+  const upstream = mockResponsesUpstream();
   saveConfig(mockConfig(`${upstream.url.toString().replace(/\/$/, "")}/v1`));
   const server = startServer(0);
   try {
@@ -200,7 +199,7 @@ test("non-streaming /v1/messages returns an Anthropic message JSON", async () =>
 });
 
 test("Desktop OFF leaves Claude messages and health live", async () => {
-  const upstream = mockChatUpstream();
+  const upstream = mockResponsesUpstream();
   saveConfig(mockConfig(`${upstream.url.toString().replace(/\/$/, "")}/v1`));
   const server = startServer(0);
   try {
@@ -787,7 +786,7 @@ test("custom forward openai-responses route never receives the main ChatGPT cred
     defaultProvider: "custom",
     providers: {
       custom: {
-        adapter: "openai-chat",
+        adapter: "openai-responses",
         baseUrl: `${upstream.url.toString().replace(/\/$/, "")}/v1`,
         authMode: "forward",
         allowPrivateNetwork: true,
@@ -845,7 +844,7 @@ test("shadow-call rerouting cannot carry the main ChatGPT credential to a custom
         codexAccountMode: "direct",
       },
       custom: {
-        adapter: "openai-chat",
+        adapter: "openai-responses",
         baseUrl: `${upstream.url.toString().replace(/\/$/, "")}/v1`,
         authMode: "forward",
         allowPrivateNetwork: true,
@@ -1062,7 +1061,7 @@ test("routed Claude requests give OpenAI sidecars main auth without leaking it t
         codexAccountMode: "pool",
       },
       routed: {
-        adapter: "openai-chat",
+        adapter: "openai-responses",
         baseUrl: `${routed.url.toString().replace(/\/$/, "")}/v1`,
         apiKey: "routed-provider-key",
         allowPrivateNetwork: true,
@@ -1389,7 +1388,7 @@ async function postMessages(serverUrl: string, body: Record<string, unknown>): P
 }
 
 test("effort safety valve: routes with a definitive no-effort ladder get reasoning stripped (devlog 136 B6)", async () => {
-  const { server: upstream, captured } = mockChatUpstreamCapturing();
+  const { server: upstream, captured } = mockResponsesUpstreamCapturing();
   const base = `${upstream.url.toString().replace(/\/$/, "")}/v1`;
   const config = mockConfig(base);
   (config.providers.mock as Record<string, unknown>).noReasoningModels = ["test-model"];
@@ -1415,7 +1414,7 @@ test("effort safety valve: routes with a definitive no-effort ladder get reasoni
 });
 
 test("generated agent effort directive restores exact xhigh and max after Claude Code collapses them to a thinking budget", async () => {
-  const { server: upstream, captured } = mockChatUpstreamCapturing();
+  const { server: upstream, captured } = mockResponsesUpstreamCapturing();
   saveConfig(mockConfig(`${upstream.url.toString().replace(/\/$/, "")}/v1`));
   const server = startServer(0);
   try {
@@ -1508,7 +1507,7 @@ test("generated agent effort directive preserves routed Anthropic structured out
 });
 
 test("unknown-ladder routes keep the requested effort (no false stripping)", async () => {
-  const { server: upstream, captured } = mockChatUpstreamCapturing();
+  const { server: upstream, captured } = mockResponsesUpstreamCapturing();
   saveConfig(mockConfig(`${upstream.url.toString().replace(/\/$/, "")}/v1`));
   const server = startServer(0);
   try {
@@ -1531,7 +1530,7 @@ test("unknown-ladder routes keep the requested effort (no false stripping)", asy
 });
 
 test("defensive [1m] strip: a leaked context-variant marker still routes to the bare model (devlog 138)", async () => {
-  const { server: upstream, captured } = mockChatUpstreamCapturing();
+  const { server: upstream, captured } = mockResponsesUpstreamCapturing();
   saveConfig(mockConfig(`${upstream.url.toString().replace(/\/$/, "")}/v1`));
   const server = startServer(0);
   try {

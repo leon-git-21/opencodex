@@ -3,10 +3,9 @@ import { createAzureAdapter } from "../adapters/azure";
 import { createCursorAdapter } from "../adapters/cursor";
 import { createGoogleAdapter } from "../adapters/google";
 import { createKiroAdapter } from "../adapters/kiro";
-import { createMimoFreeAdapter } from "../adapters/mimo-free";
-import { createOpenAIChatAdapter } from "../adapters/openai-chat";
 import { createCommandCodeAdapter } from "../adapters/command-code";
 import { createResponsesPassthroughAdapter } from "../adapters/openai-responses";
+import type { ProviderAdapter } from "../adapters/base";
 import type { OcxProviderConfig } from "../types";
 import { isWirePinnedModel, MODEL_ADAPTER_OVERRIDE_ALLOWED, pinnedWireAdapter } from "../types";
 import { isCanonicalOpenAiForwardProvider } from "../providers/openai-tiers";
@@ -47,8 +46,7 @@ export function resolveWireProtocolOverride(
     && MODEL_ADAPTER_OVERRIDE_ALLOWED.has(requested)
     && requested !== providerConfig.adapter
     && !isWirePinnedModel(providerName, modelId)
-    // A forward provider hands the caller's own credential upstream; the chat adapter
-    // only ever sends provider.apiKey, so switching wires here would drop the auth.
+    // Forward providers own their upstream credential transport.
     && !isCanonicalOpenAiForwardProvider(providerConfig)) {
     return { ...providerConfig, adapter: requested };
   }
@@ -56,12 +54,13 @@ export function resolveWireProtocolOverride(
 }
 
 /** Build the provider adapter for a resolved provider config. */
-export function resolveAdapter(providerConfig: OcxProviderConfig, cacheRetention?: "none" | "short" | "long") {
+export function resolveAdapter(
+  providerConfig: OcxProviderConfig,
+  cacheRetention?: "none" | "short" | "long",
+): ProviderAdapter {
   switch (providerConfig.adapter) {
     case "command-code":
       return createCommandCodeAdapter(providerConfig);
-    case "openai-chat":
-      return createOpenAIChatAdapter(providerConfig);
     case "anthropic":
       return createAnthropicAdapter(providerConfig, cacheRetention);
     case "openai-responses":
@@ -75,8 +74,6 @@ export function resolveAdapter(providerConfig: OcxProviderConfig, cacheRetention
       return createAzureAdapter(providerConfig);
     case "cursor":
       return createCursorAdapter(providerConfig);
-    case "mimo-free":
-      return createMimoFreeAdapter(providerConfig);
     default:
       throw new Error(`Unknown adapter: ${providerConfig.adapter}`);
   }

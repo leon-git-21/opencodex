@@ -136,17 +136,6 @@ text-only, but still accepts an unknown id so custom or ahead-of-catalog names k
 
 A model is marked text-only per provider:
 
-```json
-{
-  "providers": {
-    "ollama-cloud": {
-      "adapter": "openai-chat",
-      "baseUrl": "https://ollama.com/v1",
-      "noVisionModels": ["glm-5.2", "gpt-oss", "qwen3-coder", "deepseek-v4-pro"]
-    }
-  }
-}
-```
 
 ## Dashboard controls and disabling
 

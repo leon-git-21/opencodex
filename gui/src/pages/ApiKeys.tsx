@@ -38,7 +38,6 @@ interface KeysResponse {
   endpoint?: string;
   baseUrl?: string;
   responsesEndpoint?: string;
-  chatCompletionsEndpoint?: string;
   messagesEndpoint?: string;
   modelsEndpoint?: string;
   claudeCodeEnabled?: boolean;
@@ -134,7 +133,6 @@ export default function ApiKeys({ apiBase, active = true }: { apiBase: string; a
       endpoints: {
         baseUrl: data.baseUrl ?? derived.baseUrl,
         responses: data.responsesEndpoint ?? data.endpoint ?? DEFAULT_ENDPOINTS.responses,
-        chatCompletions: data.chatCompletionsEndpoint ?? derived.chatCompletions,
         messages: data.messagesEndpoint ?? derived.messages,
         models: data.modelsEndpoint ?? derived.models,
       },
@@ -326,8 +324,7 @@ export default function ApiKeys({ apiBase, active = true }: { apiBase: string; a
 
   const protocolLabel = (protocol: GatewayInboundProtocol): string => {
     if (protocol === "responses") return t("api.protocolResponses");
-    if (protocol === "messages") return t("api.protocolMessages");
-    return t("api.protocolChatCompletions");
+    return t("api.protocolMessages");
   };
 
   /** Each protocol speaks its own wire; a chat body sent to Responses proves
@@ -336,10 +333,7 @@ export default function ApiKeys({ apiBase, active = true }: { apiBase: string; a
     if (protocol === "responses") {
       return { url: endpoints.responses, body: { model: modelId, input: "ping", max_output_tokens: 1, stream: false } };
     }
-    if (protocol === "messages") {
-      return { url: endpoints.messages, body: { model: modelId, max_tokens: 1, messages: [{ role: "user", content: "ping" }] } };
-    }
-    return { url: endpoints.chatCompletions, body: { model: modelId, messages: [{ role: "user", content: "ping" }], max_tokens: 1, stream: false } };
+    return { url: endpoints.messages, body: { model: modelId, max_tokens: 1, messages: [{ role: "user", content: "ping" }] } };
   };
 
   const setModelTest = (modelId: string, protocol: GatewayInboundProtocol, result: ModelTestResult) =>
@@ -378,7 +372,7 @@ export default function ApiKeys({ apiBase, active = true }: { apiBase: string; a
   };
 
   // Subtitle names ONE header. It used to advertise `Authorization: Bearer` too,
-  // which /v1/responses and /v1/chat/completions reject — the per-endpoint rule
+  // which /v1/responses rejects — the per-endpoint rule
   // lives in the auth matrix now, where it can be right.
   const subtitleParts = t("api.subtitle").split("{authHeader}");
 

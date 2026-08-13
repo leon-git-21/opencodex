@@ -12,7 +12,6 @@
 
 - Work only on `agent/fix-deepseek-responses-streaming`, based on `origin/dev`; do not modify PR #1047's branch.
 - Keep the repair registry-only and limited to the official built-in `deepseek-v4-flash` Responses route.
-- Do not change DeepSeek Chat Completions, Anthropic replay, global JSON timeouts, or other providers.
 - A real upstream terminal is authoritative and must never be duplicated or replaced.
 - Never synthesize success for partial, malformed, tainted, oversized, unknown-type, cancelled, or aborted output.
 - Use TDD for every behavior change: observe the focused test fail for the expected reason before production edits.

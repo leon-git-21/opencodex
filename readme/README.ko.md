@@ -191,7 +191,6 @@ opencodex는 두 가지 동작을 분리해서 유지합니다:
 
 ## 주요 기능
 
-- **어떤 LLM이든 Codex에서.** 5개의 프로토콜 adapter가 Anthropic Messages, Google Gemini, Azure, OpenAI Responses passthrough, 그리고 모든 OpenAI 호환 Chat Completions 엔드포인트를 커버합니다 — 즉 기본 제공 **40개 이상의 프로바이더**입니다.
 - **Claude에서도 어떤 LLM이든.** `ocx claude`로 Claude Code를 프록시에 연결해 실행할 수 있습니다. Claude 대시보드에는 Opus, Fable, Sonnet, Haiku를 관리하는 별도 Desktop 프로필과 드래그/키보드 조작, JSON 가져오기/내보내기도 있습니다.
 - **ChatGPT 계정을 안전하게 풀링.** 기존 Codex 스레드는 한 계정에 유지하면서, 새 세션은 쿼터 갱신과 비-PII 요청 라벨과 함께 풀에서 사용량이 낮은 계정을 자동 선택할 수 있습니다.
 - **한 번 로그인하면 API 키는 생략.** xAI, Anthropic, Kimi는 OAuth를 지원하므로 기존 계정으로 인증할 수 있고 토큰은 자동 갱신됩니다. 또는 `codex login`을 forward 하거나, API 키를 붙여넣거나, `${ENV_VAR}` 참조를 쓸 수 있습니다 — 선택은 자유입니다.
@@ -212,13 +211,8 @@ opencodex는 두 가지 동작을 분리해서 유지합니다:
 | OpenAI (API 키) | `openai-responses` | key |
 | Umans AI Coding Plan | `anthropic` | key |
 | Anthropic Claude | `anthropic` | oauth / key |
-| xAI Grok | `openai-chat` | oauth / key |
-| Kimi (Moonshot) | `openai-chat` | oauth / key |
 | Google Gemini | `google` | key |
 | Azure OpenAI | `azure-openai` | key |
-| Ollama Cloud + 17개 프로바이더 카탈로그 | `openai-chat` | key |
-| Ollama / vLLM / LM Studio (로컬) | `openai-chat` | key (보통 비워둠) |
-| 모든 OpenAI 호환 엔드포인트 | `openai-chat` | key |
 
 그 외에 DeepSeek, Groq, OpenRouter, Together, Fireworks, Cerebras, Mistral, Hugging Face, NVIDIA NIM, MiniMax, Qwen Cloud, Tencent Cloud Coding Plan, SiliconFlow 등이 있습니다. 전체 목록은 `ocx init` 또는 [프로바이더 문서](https://opencodex.me/ko/reference/configuration/)에서 확인하세요.
 
@@ -321,7 +315,6 @@ opencodex는 `config.json.invalid-<timestamp>`로 백업하고 경고를 출력�
       "defaultModel": "claude-sonnet-4-6"
     },
     "ollama-cloud": {
-      "adapter": "openai-chat",
       "baseUrl": "https://ollama.com/v1",
       "apiKey": "${OLLAMA_API_KEY}",
       "defaultModel": "glm-5.2"
@@ -338,7 +331,6 @@ Sol/Terra/Luna fallback metadata는 OpenAI API key와 OpenRouter catalog 항목�
 context window를 사용하며, upstream preview access를 우회하지 않습니다. 전체 필드는 설정 레퍼런스를
 참고하세요.
 
-> **Z.AI 경유 GLM-5.2 1M 컨텍스트:** `openai-chat` adapter에서는 `glm-5.2`와 `glm-5.2[1m]`이 모두
 > 동작합니다 — opencodex가 요청 전에 끝의 `[1m]` 접미사를 제거하기 때문입니다(OpenAI 호환 엔드포인트는
 > 대괄호 id를 거부함, Z.AI 400 code 1211). `[1m]` 접미사는 Claude-Code / Anthropic 엔드포인트 관례이며,
 > 네이티브로 쓰려면 `anthropic` adapter를 Z.AI 코딩 base(`https://api.z.ai/api/coding/paas/v4`)로
@@ -352,14 +344,12 @@ context window를 사용하며, upstream preview access를 우회하지 않습�
   "defaultProvider": "ollama",
   "providers": {
     "ollama": {
-      "adapter": "openai-chat",
       "baseUrl": "http://localhost:11434/v1",
       "authMode": "key",
       "apiKey": "",
       "defaultModel": "llama3"
     },
     "vllm": {
-      "adapter": "openai-chat",
       "baseUrl": "http://localhost:8000/v1",
       "authMode": "key",
       "apiKey": "",

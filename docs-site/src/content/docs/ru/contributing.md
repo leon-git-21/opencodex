@@ -110,19 +110,6 @@ Pull request'ы с ребейзом приветствуются: ребейз �
 Все селекторы провайдеров и seed-данные выводятся из канонического реестра
 (`src/providers/registry.ts`):
 
-```ts
-{
-  id: "my-provider",
-  label: "My Provider",
-  baseUrl: "https://api.example.com/v1",
-  adapter: "openai-chat",
-  authKind: "key",
-  dashboardUrl: "https://example.com/keys",
-  models: ["model-a", "model-b"],
-  defaultModel: "model-a",
-  noVisionModels: ["model-a"],   // text-only models → vision sidecar describes images
-},
-```
 
 `src/providers/derive.ts` передаёт эту запись в `ocx init`, `ocx provider`, пресеты дашборда, вход
 по API-ключу и seed-конфигурации OAuth. `enrichProviderFromCatalog()` копирует метаданные моделей и
@@ -131,13 +118,6 @@ Pull request'ы с ребейзом приветствуются: ребейз �
 
 ## Добавление адаптера
 
-Реализуйте `ProviderAdapter` (см. [Адаптеры](/ru/reference/adapters/)) в `src/adapters/`,
-зарегистрируйте его имя в `src/server/adapter-resolve.ts` и приведите его вывод к внутренним
-событиям `AdapterEvent`. Переиспользуйте `image.ts` для работы с изображениями и ориентируйтесь на
-`openai-chat.ts` для обычной потоковой передачи и вызовов инструментов; используйте `fetchResponse`
-только когда адаптер сам управляет повторными попытками транспорта, а `runTurn` — для действительно
-двунаправленного транспорта вроде Cursor. Добавьте сфокусированные тесты в `tests/` и экспортируйте
-фабрику из `src/index.ts`, если она входит в публичный API пакета.
 
 ## Проверяйте, прежде чем объявлять работу завершённой
 

@@ -7,14 +7,12 @@ export function upstreamProtocolForAdapter(adapter: string): string {
   switch (adapter) {
     case "openai-responses":
       return "openai-responses";
-    case "openai-chat":
     case "command-code":
     case "cursor":
     case "azure":
     case "azure-openai":
     case "kiro":
-    case "mimo-free":
-      return "openai-chat";
+      return "openai-compatible";
     case "anthropic":
       return "anthropic-messages";
     case "google":
@@ -27,7 +25,6 @@ export function upstreamProtocolForAdapter(adapter: string): string {
 export function surfaceForProtocols(inboundProtocol: string, upstreamProtocol: string): string {
   if (inboundProtocol === "anthropic-messages") return "anthropic-messages-http";
   if (upstreamProtocol === "anthropic-messages") return "responses-http";
-  if (upstreamProtocol === "openai-chat") return "responses-sse";
   return "responses-http";
 }
 
@@ -68,10 +65,6 @@ function authTransportFor(
   return "authorization_bearer";
 }
 
-function effectiveOpenRouterRouting(effective: OcxProviderConfig, modelId: string) {
-  return effective.modelOpenRouterRouting?.[modelId] ?? effective.openRouterRouting;
-}
-
 /**
  * Production behavior resolver for route-subject fingerprinting.
  *
@@ -99,7 +92,6 @@ export function resolveProductionBehaviorValues(
   const reasoningEffortMap = modelValue(effective.modelReasoningEffortMap, modelId)
     ?? effective.reasoningEffortMap
     ?? {};
-  const openRouterRouting = effectiveOpenRouterRouting(effective, modelId);
   const project = typeof effective.project === "string" && effective.project ? effective.project : null;
   const location = typeof effective.location === "string" && effective.location ? effective.location : null;
   const nativeLocalExec = effective.nativeLocalExec === "on" || effective.unsafeAllowNativeLocalExec === true;
@@ -154,25 +146,25 @@ export function resolveProductionBehaviorValues(
     }),
     "reasoning.replayMode": behaviorRow("provider_config", {
       preserveResponses: effective.preserveResponsesReasoningContent === true,
-      preserveContent: includesModel(effective.preserveReasoningContentModels, modelId),
-      placeholder: includesModel(effective.requiresReasoningPlaceholderModels, modelId),
+      preserveContent: false,
+      placeholder: false,
     }),
-    "reasoning.splitMode": behaviorRow("provider_config", includesModel(effective.reasoningSplitModels, modelId)),
-    "reasoning.toggleMode": behaviorRow("provider_config", includesModel(effective.thinkingToggleModels, modelId)),
-    "reasoning.budgetMode": behaviorRow("provider_config", includesModel(effective.thinkingBudgetModels, modelId)),
+    "reasoning.splitMode": behaviorRow("provider_config", false),
+    "reasoning.toggleMode": behaviorRow("provider_config", false),
+    "reasoning.budgetMode": behaviorRow("provider_config", false),
     "tools.choiceRestrictions": behaviorRow(
       "provider_config",
       includesModel(effective.autoToolChoiceOnlyModels, modelId) ? ["auto"] : [],
     ),
     "tools.parallel": behaviorRow(
       "provider_config",
-      effective.parallelToolCalls ?? (upstreamProtocol === "openai-chat"),
+      effective.parallelToolCalls ?? false,
     ),
     "tools.hostedPreference": behaviorRow("provider_config", {
       tools: modelValue(effective.modelPreferHostedTools, modelId) ?? [],
     }),
     "tools.builtinNameEscaping": behaviorRow("provider_config", effective.escapeBuiltinToolNames === true),
-    "cache.forwarding": behaviorRow("provider_config", effective.promptCacheKey === true),
+    "cache.forwarding": behaviorRow("provider_config", true),
     "cache.retention": behaviorRow("global_config", config.cacheRetention ?? "short"),
     "anthropic.eofPolicy": behaviorRow("provider_config", effective.anthropicEofTolerance === true ? "tolerant" : "strict"),
     "google.mode": behaviorRow("provider_config", effective.googleMode ?? null),
@@ -184,9 +176,6 @@ export function resolveProductionBehaviorValues(
       "provider_config",
       location ? localFingerprint("googleLocation", location, installationSalt) : null,
     ),
-    "openrouter.order": behaviorRow("provider_config", openRouterRouting?.order ?? []),
-    "openrouter.only": behaviorRow("provider_config", openRouterRouting?.only ?? []),
-    "openrouter.allowFallbacks": behaviorRow("provider_config", openRouterRouting?.allowFallbacks ?? null),
     "sidecars.vision": behaviorRow(
       "global_config",
       localFingerprint("visionSidecar", config.visionSidecar ?? null, installationSalt),

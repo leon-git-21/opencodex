@@ -68,7 +68,7 @@ function expandLiveFailureRules(caseRecord: CaseRecord, authority: CaseAuthority
 
 function validateLiveAuthority(authority: CaseAuthority): void {
   if (authority.schemaVersion !== 1 || authority.manifestDefaults.evidenceLayer !== "live_route_compatibility") throw new Error("invalid live authority");
-  if (!authority.sourceCommit || !Array.isArray(authority.cases) || authority.cases.length !== 10) throw new Error("invalid live authority case set");
+  if (!authority.sourceCommit || !Array.isArray(authority.cases) || authority.cases.length !== 8) throw new Error("invalid live authority case set");
   const ids = new Set<string>();
   for (const caseRecord of authority.cases) {
     if (ids.has(caseRecord.id)) throw new Error(`duplicate live scenario ${caseRecord.id}`);

@@ -116,17 +116,13 @@ ocx logout <provider>
 | --- | --- | --- | --- |
 | `xai` | `openai-responses` | `https://api.x.ai/v1` | Каталог Grok загружается в реальном времени; фолбэк по умолчанию — `grok-4.5`. |
 | `anthropic` | `anthropic` | `https://api.anthropic.com` | Модели Claude; актуальный список моделей загружается из `/v1/models`. |
-| `kimi` | `openai-chat` | `https://api.kimi.com/coding/v1` | Модели Kimi K2.7/K2.6/K2.5 для кодинга. |
-| `nous` | `openai-chat` | `https://inference-api.nousresearch.com/v1` | Шлюз подписки Nous Research (тот же бэкенд, что использует Hermes Agent). Вход по device grant против `portal.nousresearch.com`; access-токен — это JWT для каждого запроса к inference. Смешанный каталог платных + `:free` моделей (`tencent/hy3:free`, `stepfun/step-3.7-flash:free`, …) обнаруживается вживую по авторизованному аккаунту. Refresh-токены одноразовые и ротируются при каждом обновлении. |
 | `kiro` | `kiro` | `https://runtime.us-east-1.kiro.dev` | Первый вход импортирует существующую сессию после установки Kiro CLI (в Unix: `curl -fsSL https://cli.kiro.dev/install` &#124; `bash`; в Windows PowerShell: `irm 'https://cli.kiro.dev/install.ps1'` &#124; `iex`; затем выполните `kiro-cli login`). **Добавить аккаунт** выполняет выход из `kiro-cli`, запускает новый вход через браузер, переключает аккаунт самого `kiro-cli` и сохраняет метаданные профиля отдельно для каждого аккаунта. Существующие аккаунты OpenCodex сохраняются; при отмене или сбое восстанавливается предыдущая сессия `kiro-cli`. |
 | `google-antigravity` | `google` | `https://daily-cloudcode-pa.googleapis.com` | Google OAuth поверх протокола Cloud Code Assist. Живое обнаружение использует аутентифицированный CCA-эндпоинт `v1internal:fetchAvailableModels` и публикует только agent-модели, доступные текущему аккаунту; поддерживаемый каталог остаётся резервным вариантом. |
 | `cursor` | `cursor` | `https://api2.cursor.sh` | Экспериментальный PKCE-вход, живой транспорт HTTP/2 и обнаружение моделей с фильтрацией по аккаунту. |
-| `github-copilot` | `openai-chat` | `https://api.githubcopilot.com` | Экспериментально. Device flow GitHub + обмен `copilot_internal` (OAuth-клиент VS Code). Требуется активная подписка Copilot; это не официальный сторонний API. |
 
 После терминального сбоя обновления Nous выполните `ocx login nous`, чтобы пройти повторную аутентификацию.
 
 Для канонических пресетов Kimi Coding Plan (вход через аккаунт `kimi` и API-ключ `kimi-code`)
-opencodex передаёт в запрос Chat Completions только стабильный `prompt_cache_key`, предоставленный
 вызывающей стороной, и никогда не создаёт его сам. Документация Kimi требует стабильный ключ
 сессии/задачи для повышения доли попаданий в кэш Code Plan; запрос без ключа остаётся без ключа.
 Если включённый провайдер отклоняет поле, opencodex не удаляет его для повторной попытки и не
@@ -176,13 +172,6 @@ opencodex поставляется с 79 встроенными пресетам
 выдачи ключей провайдера, проверяет ключ и сохраняет его; проверка зависит от провайдера.
 Наиболее заметные записи:
 
-**ClinePass** подключается с помощью Cline API key к [официальному каталогу подписки](https://docs.cline.bot/getting-started/clinepass)
-и [Chat Completions endpoint](https://docs.cline.bot/api/chat-completions). Оператор — Cline Bot Inc., указанный в
-[условиях Cline](https://cline.bot/tos). Маршрут вида `cline-pass/cline-pass/kimi-k3`
-намеренный: первая часть выбирает провайдера opencodex, а полный slug `cline-pass/kimi-k3`
-отправляется upstream. Использование учитывается в общих для аккаунта скользящем 5-часовом,
-недельном и месячном лимитах. Сейчас opencodex публикует только проверенный на живом API reasoning tier
-`low`; более высокие запросы ограничиваются до `low`, пока шлюз не опубликует или не подтвердит более широкий диапазон.
 
 **Cline** использует тот же ключ и эндпоинт с оплатой по мере использования и доступом к 100+ моделям
 (ID в формате OpenRouter, например `anthropic/claude-sonnet-4-6`). Промо-бесплатные модели Cline
@@ -244,10 +233,6 @@ Zen может отвечать общими 429 без заголовков `Re
 в ошибку клиента и синтетический `Retry-After`; при наличии upstream `Retry-After` он имеет
 приоритет. Повтор с тем же ключом по-прежнему включается через [`retryOn429`](/ru/reference/configuration/).
 
-Большинство использует адаптер `openai-chat` с bearer-ключом; немногие провайдеры, предоставляющие
-только Anthropic-совместимую конечную точку (например, **Xiaomi MiMo**), используют адаптер
-`anthropic` (`x-api-key`).
-Volcengine Agent Plan использует нативную конечную точку Responses через адаптер `openai-responses`.
 
 > **Три маршрута тарификации Volcengine:** `volcengine` — Ark API с оплатой по факту,
 > `volcengine-coding-plan` расходует квоту Coding Plan, а `volcengine-agent-plan` — квоту Agent
@@ -268,11 +253,6 @@ gateway Chutes. Из публичного каталога `/v1/models` он о�
 Bearer-ключом. Пользовательские Chute host и API не для LLM требуют custom provider. Ключ создаётся в
 [дашборде Chutes](https://chutes.ai/auth/start).
 
-**Discovery для DeepInfra.** `deepinfra` — провайдер OpenAI Chat Completions с аутентификацией по
-ключу; он использует адаптер `openai-chat` и Bearer API-ключ. Принадлежащий registry URL списка
-моделей DeepInfra оставляет только строки с тегом `chat`, сохраняет нативные id моделей со знаком
-`/` и ограничивает live discovery 512 KiB и 512 исходными строками. Ключи создаются в
-[дашборде DeepInfra](https://deepinfra.com/dash/api_keys).
 
 **Discovery для Hyperbolic.** Пресет читает `/v1/models` с настроенным bearer-ключом, сохраняет
 нативные id моделей со знаком `/` и ограничивает live discovery размером 256 KiB и 256 исходными
@@ -311,13 +291,11 @@ SambaStudio не входят в область пресета. Ключи со�
 входят в область пресета. Ключи создаются в [Nebius Token Factory](https://tokenfactory.nebius.com).
 **Discovery для DigitalOcean.** Пресет использует model access key на фиксированном общем хосте
 Serverless Inference и публикует только пересечение аутентифицированного ответа `/v1/models` с
-подтверждённым документацией allowlist для Chat Completions. Неизвестные, Responses-only,
 embedding- и media-generation id исключаются по принципу fail closed. Discovery ограничен 256 KiB
 и 256 исходными строками; agent-specific и dedicated хосты не входят в область пресета. Ключи
 создаются в [DigitalOcean Control Panel](https://cloud.digitalocean.com/model-studio/manage-keys).
 
 **Discovery для Scaleway.** Пресет публикует пересечение аутентифицированного списка моделей с
-подтверждённым документацией allowlist Serverless Chat Completions. Неизвестные, Responses-only,
 embedding-, transcription- и прочие media-model id исключаются по принципу fail closed; discovery
 ограничен 128 KiB и 128 исходными строками. Используется общий endpoint Project по умолчанию; URL с
 Project ID и dedicated deployment настраиваются как custom provider. API-ключ создаётся в
@@ -332,13 +310,6 @@ Project ID и dedicated deployment настраиваются как custom prov
 Индивидуальные plan предназначены для interactive/prototype; произвольные приложения требуют Scale
 plan. Ключ создаётся в [дашборде Featherless](https://featherless.ai/account/api-keys).
 
-**Discovery для Novita.** Пресет с ключом использует adapter `openai-chat` и отправляет Bearer key
-только на фиксированный OpenAI-совместимый host Novita. Из публичного списка моделей остаются лишь
-строки, одновременно указывающие `model_type: chat` и endpoint `chat/completions`; discovery ограничен
-512 KiB и 256 исходными строками. Поскольку catalog публичный, login сообщает, что ключ невозможно
-проверить, а не считает успешный список доказательством. Возможности зависят от модели, поэтому пресет
-не заявляет provider-wide parallel tool calls или OpenAI `reasoning_effort`. Ключ создаётся в
-[Novita key manager](https://novita.ai/settings/key-management).
 
 > **Область Baseten:** пресет поддерживает только общие [Model APIs](https://docs.baseten.co/inference/model-apis/overview)
 > Baseten. Для локальной работы используйте личный [API-ключ](https://docs.baseten.co/organization/api-keys),
@@ -348,13 +319,6 @@ plan. Ключ создаётся в [дашборде Featherless](https://feat
 
 ### Квота кредитов A6API
 
-Пользовательский провайдер с `openai-chat`, `authMode: "key"` и каноническим адресом
-`https://api.a6api.com` или `https://api.a6api.com/v1` показывает расход кредитов A6API в
-дашборде и в `ocx account refresh <provider>`. Имя провайдера может быть любым. Единицы токенов
-пересчитываются в USD по hard credit limit учётной записи; отображаются процент расхода и остаток. Срок действия токена не считается
-сбросом квоты, поскольку он не означает пополнение. Только активный ключ отправляется на
-канонический хост, перенаправления отклоняются, а отрицательные или несогласованные итоги биллинга
-не создают отчёт.
 
 > **Ограничение Tencent Cloud Coding Plan:** Tencent разрешает использовать эту подписку только
 > в интерактивных инструментах программирования. Автоматизация общего API, серверы пользовательских
@@ -397,25 +361,6 @@ Luna есть `max`, но нет `ultra`). Маршрутизируемые за
 вышестоящей стороной; живое обнаружение Cursor дополнительно отфильтровывает статический
 предзаданный список до моделей, доступных вошедшему аккаунту.
 
-:::note[Шлюзы и прокси по подписке]
-Провайдер попадает в список, когда у opencodex есть подходящий wire-адаптер, а **не** в зависимости
-от того, является ли он «агентским» продуктом. Текущие id адаптеров: `openai-chat`,
-`openai-responses`, `anthropic`, `google` (режимы AI Studio, Vertex и Antigravity/Cloud Code
-Assist), `azure` / `azure-openai`, `kiro` и `cursor`. Проприетарный API без одной из этих
-реализаций — например, нативный Amazon Bedrock — напрямую не поддерживается.
-**GitHub Copilot** — это OAuth-провайдер (`ocx login github-copilot`), который обменивает вход
-через device flow GitHub на короткоживущий API-токен Copilot, а не принимает вставленный API-ключ.
-**GitLab Duo** остаётся шлюзом с ключом/токеном подписки на своей OpenAI-совместимой конечной
-точке. **Cloudflare AI Gateway** требует подставить в URL id аккаунта и шлюза.
-
-Copilot предоставляет каталог со смешанными проводами: его семейство GPT-5 (`gpt-5.3-codex`,
-`gpt-5.4`, `gpt-5.4-mini`, `gpt-5.5`, `gpt-5.6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`)
-отклоняет `/chat/completions` для агентного трафика, поэтому opencodex по умолчанию
-маршрутизирует эти модели через Responses API, а все остальные модели Copilot остаются на
-chat completions. Приоритет: жёсткий wire-пин → явная запись
-[`modelAdapters`](/ru/reference/configuration/providers/) → дефолт реестра → adapter всего
-провайдера. Чтобы перевести модель без встроенного дефолта (например, `gpt-5.4-nano`) на
-Responses, задайте `"modelAdapters": { "gpt-5.4-nano": "openai-responses" }`.
 
 Cursor отслеживается отдельно как экспериментальный адаптер. `adapter: "cursor"` появляется в
 `ocx init` и в селекторе Add Provider дашборда как экспериментальная запись локальной конфигурации
@@ -460,8 +405,3 @@ Ollama Cloud — это размещённая в облаке (не локал�
 | LM Studio | `http://localhost:1234/v1` |
 
 ## Любая OpenAI-совместимая конечная точка
-
-Если провайдер поддерживает Chat Completions, с ним справится адаптер `openai-chat` — выберите
-**Custom** в дашборде или `custom` в `ocx init` и введите базовый URL. Все поля провайдера
-(`headers`, `noReasoningModels`, `noVisionModels`, `models`, …) описаны в
-[справочнике по конфигурации](/ru/reference/configuration/).

@@ -105,17 +105,13 @@ ocx logout <provider>
 | --- | --- | --- | --- |
 | `xai` | `openai-responses` | `https://api.x.ai/v1` | 優先使用即時 Grok catalog；fallback 預設為 `grok-4.5`。 |
 | `anthropic` | `anthropic` | `https://api.anthropic.com` | Claude 模型；即時模型列表從 `/v1/models` 取得。 |
-| `kimi` | `openai-chat` | `https://api.kimi.com/coding/v1` | Kimi K2.7/K2.6/K2.5 coding 模型。 |
-| `nous` | `openai-chat` | `https://inference-api.nousresearch.com/v1` | Nous Research 訂閱 gateway（Hermes Agent 使用相同 backend）。透過 `portal.nousresearch.com` 做 device-grant 登入；access token 是每次請求使用的 inference JWT。混合付費與 `:free` 模型 catalog（`tencent/hy3:free`、`stepfun/step-3.7-flash:free` 等）會從已登入帳號即時探索。Refresh token 為單次使用，每次 refresh 都會輪換。 |
 | `kiro` | `kiro` | `https://runtime.us-east-1.kiro.dev` | 初次登入會匯入已安裝且已登入的 `kiro-cli` session。Unix 可用 `curl -fsSL https://cli.kiro.dev/install` &#124; `bash` 安裝；Windows PowerShell 使用 `irm 'https://cli.kiro.dev/install.ps1'` &#124; `iex`，再執行 `kiro-cli login`。**Add account** 會先登出 `kiro-cli`、啟動新的 browser login，切換 `kiro-cli` 所使用的帳號並保存 account-scoped profile metadata。既有 OpenCodex 帳號會保留；取消或失敗時會恢復先前的 `kiro-cli` session。 |
 | `google-antigravity` | `google` | `https://daily-cloudcode-pa.googleapis.com` | 透過 Cloud Code Assist wire 使用 Google OAuth。即時探索使用 CCA 經認證的 `v1internal:fetchAvailableModels` 端點，發布目前登入帳號可用的 agent 模型；維護中的 catalog 作為 fallback。 |
 | `cursor` | `cursor` | `https://api2.cursor.sh` | 實驗性 PKCE 登入、即時 HTTP/2 transport 與按帳號篩選的模型探索。 |
-| `github-copilot` | `openai-chat` | `https://api.githubcopilot.com` | 實驗性。GitHub device flow + `copilot_internal` exchange（VS Code OAuth client）。需要有效 Copilot 訂閱；不是官方第三方 API。 |
 
 終端 Nous refresh 失敗後，執行 `ocx login nous` 重新認證。
 
 對 canonical Kimi Coding Plan preset（`kimi` 帳號登入與 `kimi-code` API key），opencodex 只會把 caller
-提供且穩定的 `prompt_cache_key` 轉送到 Chat Completions 請求，絕不自行產生。Kimi 文件指出，穩定的
 session／task key 有助提升 Code Plan cache hit rate；沒有 key 的請求仍保持 keyless。若已 opt-in 的上游
 拒絕此欄位，opencodex 不會移除欄位後重試，也不會修改已儲存設定。其他 provider 預設 deny-by-default。
 
@@ -221,12 +217,6 @@ opencodex 內建 79 個 preset：67 個 key-based、8 個 OAuth、3 個 local，
 preset。儀表板的 **Add provider** picker 會開啟 key provider 的 dashboard、驗證金鑰並儲存；驗證方式
 依 provider 而異。主要條目如下。
 
-**ClinePass** 使用 Cline API key，搭配[官方訂閱 catalog](https://docs.cline.bot/getting-started/clinepass)
-與 [Chat Completions endpoint](https://docs.cline.bot/api/chat-completions)，由 Cline Bot Inc. 依
-[Cline terms](https://cline.bot/tos) 提供。像 `cline-pass/cline-pass/kimi-k3` 這類 routed id 是刻意設計：
-第一段選擇 opencodex provider，後面的 `cline-pass/kimi-k3` 才是送往上游的完整 model slug。ClinePass
-quota 由帳號共用，包含 rolling 5-hour、weekly 與 monthly limit。opencodex 目前只宣告 live-verified
-`low` reasoning tier；更高 requested tier 會 clamp 到 `low`，直到 gateway 發布或驗證更廣的 ladder。
 
 **Cline** 使用相同 API key 與 endpoint，但採 pay-as-you-go 用量計費，可使用 100+ 模型，包括
 OpenRouter 風格 id，例如 `anthropic/claude-sonnet-4-6`。Cline 的 promotional free model 只提供給 Cline
@@ -286,12 +276,6 @@ IDE／CLI，不透過 API；`minimax/minimax-m2.5` 是文件列出的 API 免費
 error 加入 provider guidance 與 synthetic `Retry-After`；若上游有 `Retry-After`，仍以上游值為準。
 same-key wait-and-retry 仍需透過 [`retryOn429`](/zh-tw/reference/configuration/) 明確 opt-in。
 
-大多數 provider 使用帶 bearer key 的 `openai-chat` adapter；少數只提供 Anthropic-compatible endpoint 的
-provider，例如 **Xiaomi MiMo**，使用 `anthropic` adapter（`x-api-key`）。Volcengine Agent Plan 透過
-`openai-responses` 使用原生 Responses endpoint。內建 DeepSeek preset 也會把 `deepseek-v4-flash` 路由到
-原生 Responses endpoint，並保持上游 SSE streaming。若該模型完成所有 output item 卻省略最後的
-Responses event，opencodex 會套用 5 秒、model-scoped 的 grace repair；malformed 或 partial stream 會以
-incomplete 關閉，不會被誤報為成功。
 
 > **三條 Volcengine 計費路徑：** `volcengine` 是 pay-as-you-go Ark API，
 > `volcengine-coding-plan` 消耗 Coding Plan quota，`volcengine-agent-plan` 消耗 Agent Plan quota。請使用
@@ -313,10 +297,6 @@ live metadata，並把 discovery 限制在 256 KiB／128 個 raw row。因 catal
 Chutes 非 LLM API 仍屬於 custom-provider 範圍。可從 [Chutes dashboard](https://chutes.ai/auth/start) 建立
 key。
 
-**DeepInfra 探索。** key-based `deepinfra` OpenAI Chat Completions provider 使用 `openai-chat` adapter 與
-Bearer API key。registry 管理的 model-list URL 只保留標為 `chat` 的 row，保留含 `/` 的原生 model id，
-並把 live discovery 限制在 512 KiB／512 個 raw row。可在
-[DeepInfra dashboard](https://deepinfra.com/dash/api_keys) 建立 key。
 
 **Hyperbolic 探索。** preset 會用設定的 bearer key 讀取 `/v1/models`，保留含 `/` 的原生 model id，
 並把 discovery 限制在 256 KiB／256 個 raw row。範圍只涵蓋 serverless text 與 vision-language chat；
@@ -350,12 +330,10 @@ input-modality metadata，並把 discovery 限制在 512 KiB／512 個 raw row�
 範圍內。可在 [Nebius Token Factory](https://tokenfactory.nebius.com) 建立 key。
 
 **DigitalOcean 探索。** preset 以 model access key 存取固定的 shared Serverless Inference host，並把經
-認證的 `/v1/models` response 與 DigitalOcean 文件支持的 Chat Completions allowlist 取交集。未知、
 Responses-only、embedding 與 media-generation id 都 fail closed。discovery 限制在 256 KiB／256 個 raw
 row；agent-specific 與 dedicated host 不在範圍內。可在
 [DigitalOcean Control Panel](https://cloud.digitalocean.com/model-studio/manage-keys) 建立 key。
 
-**Scaleway 探索。** preset 把經認證的模型列表與 Scaleway 文件化的 Serverless Chat Completions
 allowlist 取交集。未知、Responses-only、embedding、transcription 與其他 media model id 都 fail
 closed；discovery 限制在 128 KiB／128 個 raw row。它使用 default Project 的 shared endpoint；
 project-qualified URL 與 dedicated deployment 需要 custom provider。可在
@@ -369,13 +347,6 @@ row，因此不會下載或快取完整的數萬模型 catalog。因 `/v1/models
 plan 限定於 interactive／prototyping 使用；任意 application 需要 Scale plan。可在
 [Featherless dashboard](https://featherless.ai/account/api-keys) 建立 key。
 
-**Novita 探索。** key-based preset 使用 `openai-chat` adapter，只把 Bearer key 傳到 Novita 固定的
-OpenAI-compatible host。公開 model list 會篩選為同時回報 `model_type: chat` 與 `chat/completions`
-endpoint 的 row，discovery 限制在 512 KiB／256 個 raw row。model id 必須完整保留 Novita 回傳的形式，
-包括含 `/` 的 id；路由前不得 normalize 或 rewrite。因 catalog 是公開的，login 會把 key 回報為
-unverifiable，而不會把成功取得列表視為有效 key 的證明。模型能力不同，因此 preset 不會宣告
-provider-wide parallel tool call 或 OpenAI `reasoning_effort`。可在
-[Novita key manager](https://novita.ai/settings/key-management) 建立 key。
 
 > **Baseten 範圍：** preset 只涵蓋 Baseten 共用的
 > [Model APIs](https://docs.baseten.co/inference/model-apis/overview)。本機使用請採 personal
@@ -385,24 +356,6 @@ provider-wide parallel tool call 或 OpenAI `reasoning_effort`。可在
 
 ### A6API 信用額度
 
-使用 `authMode: "key"`，且 base URL 為 canonical `https://api.a6api.com` 或
-`https://api.a6api.com/v1` 的 custom `openai-chat` provider，會在 dashboard 與
-`ocx account refresh <provider>` 顯示 A6API credit meter。provider 名稱可自訂；偵測依據 canonical HTTPS
-endpoint。meter 會使用帳號的 hard credit limit，把 A6API token unit 換算成 USD，並顯示已使用百分比與
-剩餘 credit。Token 到期不會顯示為 quota reset，因為到期不代表 credit 會補充。
-
-```json
-{
-  "providers": {
-    "my-a6": {
-      "adapter": "openai-chat",
-      "authMode": "key",
-      "baseUrl": "https://api.a6api.com/v1",
-      "apiKey": "${A6API_API_KEY}"
-    }
-  }
-}
-```
 
 quota probe 只會把 active key 傳送到 canonical A6API host，並拒絕 redirect。格式錯誤、負數或內部不一致
 的 billing total 不會產生 report，也不會顯示誤導性的 quota bar。
@@ -441,23 +394,11 @@ GPT-5.6 Sol/Terra/Luna 會預置在 provider fallback list 中，因此即使即
 provider metadata 與 reasoning mapping。四條路徑最終都受上游權限限制；Cursor 即時探索還會把 static
 seed 篩到目前帳號真正能使用的模型。
 
-:::note[Gateway 與訂閱 proxy]
-是否納入某個 provider，取決於 opencodex 是否有匹配的 wire adapter，**不**取決於它是否是「agent」
-產品。目前 adapter id 為 `openai-chat`、`openai-responses`、`anthropic`、`google`（AI Studio、Vertex、
-Antigravity／Cloud Code Assist 模式）、`azure` / `azure-openai`、`kiro`、`cursor`。像原生 Amazon Bedrock
-這類沒有對應實作的 proprietary API，不會被直接支援。
 
 **GitHub Copilot** 是 OAuth provider（`ocx login github-copilot`），會把 GitHub device-flow login 換成
 短效 Copilot API token，不是貼上 API key。**GitLab Duo** 仍是使用 OpenAI-compatible endpoint 的
 key／subscription-token gateway。**Cloudflare AI Gateway** 需要在 URL 填入 account 與 gateway id。
 
-Copilot 的 catalog 混合多種 wire：GPT-5 family（`gpt-5.3-codex`、`gpt-5.4`、`gpt-5.4-mini`、
-`gpt-5.5`、`gpt-5.6-luna`、`gpt-5.6-sol`、`gpt-5.6-terra`）會拒絕 agent traffic 的
-`/chat/completions`，因此 opencodex 會依內建預設把這些模型路由到 Responses API；其他 Copilot 模型
-仍使用 chat completions。優先順序為：hard wire pin → 你明確設定的
-[`modelAdapters`](/zh-tw/reference/configuration/providers/) → registry default → provider-wide adapter。
-若要讓沒有內建 default 的模型，例如 `gpt-5.4-nano`，改走 Responses，可設定
-`"modelAdapters": { "gpt-5.4-nano": "openai-responses" }`。
 
 Cursor 另以實驗性 adapter 追蹤。`adapter: "cursor"` 會在 `ocx init` 與 dashboard Add Provider picker
 出現為實驗性 local config，並帶 Cursor static fallback model catalog metadata。設定 Cursor access token
@@ -496,9 +437,6 @@ cloud lineup，讓 [vision sidecar](/zh-tw/guides/sidecars/) 只對純文字模�
 
 ## 任意 OpenAI-compatible endpoint
 
-若 provider 使用 Chat Completions，`openai-chat` adapter 就能處理。可在儀表板選 **Custom**，或在
-`ocx init` 選 `custom` 並輸入 base URL。所有 provider 欄位（`headers`、`noReasoningModels`、
-`noVisionModels`、`models` 等）請參見[設定參考](/zh-tw/reference/configuration/)。
 
 ## Providers 總覽的速率限制
 

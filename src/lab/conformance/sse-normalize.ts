@@ -27,10 +27,6 @@ export function normalizeSseBytes(bytes: Uint8Array, sourceProtocol: string): No
     }
     if (dataLines.length === 0) continue;
     const joined = dataLines.join("\n");
-    if (sourceProtocol === "openai-chat" && joined === "[DONE]") {
-      events.push({ event: "[DONE]", data: "[DONE]", ordinal: ordinal++ });
-      continue;
-    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(joined);

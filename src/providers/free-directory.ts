@@ -59,22 +59,16 @@ const LAST_VERIFIED = "2026-07-23";
  * documentation on that date. Reference rows built by the generator below deliberately omit it:
  * stamping a verification date on a row marked `unverified` asserts provenance nobody produced.
  */
-const openAi = (baseUrl: string, dashboardUrl: string, extra: Partial<ConnectableOverride> = {}): ConnectableOverride => ({
-  baseUrl,
-  dashboardUrl,
-  adapter: "openai-chat",
-  authKind: "key",
-  supportLevel: "experimental",
-  verification: "primary",
-  discovery: "live",
-  liveModels: true,
-  lastVerified: LAST_VERIFIED,
-  ...extra,
-});
+const chatOnly = (
+  _baseUrl: string,
+  _dashboardUrl: string,
+  _extra: Partial<ConnectableOverride> = {},
+): undefined => undefined;
+const openAi = chatOnly;
 
 // API roots are limited to documented or primary-source integrations. Consumer-web/session
 // providers remain reference-only: this directory never asks users to paste cookies or bypass WAFs.
-const CONNECTABLE: Record<string, ConnectableOverride> = {
+const CONNECTABLE: Record<string, ConnectableOverride | undefined> = {
   kiro: { baseUrl: "https://runtime.us-east-1.kiro.dev", dashboardUrl: "https://kiro.dev", adapter: "kiro", authKind: "oauth", supportLevel: "supported", verification: "official", documentationUrl: "https://kiro.dev/docs/cli/authentication/", lastVerified: LAST_VERIFIED, discovery: "static", liveModels: false },
   aihorde: openAi("https://oai.aihorde.net/v1", "https://aihorde.net", { modelsUrl: "https://oai.aihorde.net/v1/models" }),
   "arcee-ai": openAi("https://conductor.arcee.ai/v1", "https://conductor.arcee.ai", { verification: "official", documentationUrl: "https://docs.arcee.ai/" }),
@@ -173,7 +167,7 @@ export const FREE_PROVIDER_DIRECTORY: readonly FreeDirectoryProvider[] = Object.
     return {
       id,
       label: LABELS[id] ?? id.split("-").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" "),
-      adapter: "openai-chat",
+      adapter: "openai-responses",
       baseUrl: "",
       authKind: "key",
       accessGroups,

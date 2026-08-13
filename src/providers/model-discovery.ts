@@ -334,7 +334,7 @@ export function extractProviderModelItems(
   let data: unknown[];
   if (Array.isArray(value)) {
     // Together-style top-level /models arrays. Catalog discovery must not treat a stray
-    // `models` key on openai-chat responses as valid — only `data` envelopes or top-level arrays.
+    // `models` key on arbitrary responses as valid — only `data` envelopes or top-level arrays.
     if (value.length > limit) return { ok: false, reason: "too_many_models" };
     data = value;
   } else {

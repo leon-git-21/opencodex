@@ -41,12 +41,6 @@ including an entry that opts the model back into the provider-wide wire. Default
 while the configured provider still matches the registry transport, so reusing a preset name for a
 different custom destination does not inherit its upstream assumptions.
 
-OpenCode Go documents `gpt-5.6-luna` on `/zen/go/v1/responses` while sibling models use its Chat or
-Anthropic endpoints. The built-in preset therefore selects `openai-responses` only for Luna and
-keeps the provider-wide `openai-chat` default for other non-pinned models. This endpoint correction
-does not set `modelResponsesUpstreamStreaming`: client `stream: true` remains real upstream
-streaming until a current-runtime reproduction justifies a separate bounded-JSON compatibility
-policy.
 
 [Decision Log]
 - 목적과 의도: Match OpenCode Go's model-specific Luna endpoint without changing sibling model behavior.
@@ -58,15 +52,6 @@ policy.
 
 ### xAI Responses-only transport
 
-The canonical `xai` provider uses `openai-responses` for both API-key and OAuth traffic. xAI
-documents Chat Completions as legacy, while Responses preserves Codex item state and freeform
-custom tools such as `apply_patch`. OpenCodex therefore never translates a routed xAI turn through
-`/chat/completions`, even when the original client used the Chat Completions or Anthropic inbound
-surface. OAuth still resolves the Grok subscription base URL and compatibility headers; only its
-upstream request protocol is Responses. xAI currently accepts client-executed tools only as
-function definitions, so the request path converts Codex custom/freeform tools to a single-string
-function schema and the response path restores matching calls and deltas to Codex custom-tool
-events. There is no automatic Chat fallback.
 
 ### Passthrough SSE stream shapes (#314)
 
@@ -101,7 +86,6 @@ Translated response request-log tracking and the heartbeat relay also reuse
 the same byte-bounded, discard-and-resynchronize frame policy and ensures the
 request-log, first-output, and terminal observers share one payload parse.
 The inspector records a structured `response.failed` status before invoking the
-terminal observer. Native Responses, Chat Completions, Claude Messages, and WebSocket
 request logs must therefore finalize through the context-aware terminal mapper; recognized
 `cyber_policy` terminals stay `400 / cyber_policy` rather than collapsing to a generic 502.
 
@@ -377,7 +361,6 @@ with seam heartbeats between bounded units. None of these clocks is a total gene
 ## Reasoning and tool-result compatibility
 
 Native OpenAI passthrough sanitizes routed reasoning history so `reasoning` input items do not send
-non-empty `content` arrays to upstream models that reject them. Chat Completions bridging repairs
 orphan `toolResult` messages by inserting a synthetic assistant `tool_call` before tool messages.
 It also repairs the opposite direction (260718): an assistant `tool_calls` round left dangling —
 by an intervening user/developer barrier or an interrupted turn — is closed by deferring barrier
@@ -488,33 +471,9 @@ so matching uses the provider-visible tool name.
 
 ## OpenRouter provider routing
 
-The canonical OpenRouter `openai-chat` transport may carry optional provider-routing preferences
-from `OcxProviderConfig.openRouterRouting`, with exact model-id replacements in
-`modelOpenRouterRouting`. The adapter maps camel-case config to OpenRouter's request wire
-(`order`, `only`, `allow_fallbacks`) after the Codex-facing routed slug has been decoded to the
-native model id.
-
-Preferences are accepted only for `https://openrouter.ai/api/v1` (an optional trailing slash is
-equivalent) and the `openai-chat` adapter. Alternate ports, credentials, query strings, fragments,
-lookalike hosts, and custom proxy paths fail validation. A model override replaces rather than
-merges the provider-wide default, keeping precedence deterministic. With no preference configured,
-the request body is byte-for-byte unchanged in this area and OpenRouter retains its default routing.
 
 ## Kimi Coding Plan prompt-cache affinity
 
-The canonical `kimi` OAuth and `kimi-code` API-key presets opt into forwarding the internal
-request's `prompt_cache_key` to Kimi's Chat Completions body. Kimi Code Plan documents a stable
-session/task key as required to improve cache hit rates. The chat adapter never invents a key of
-its own: it forwards what the request already carries — Codex's session key on
-`/v1/responses`, or the session-scoped key the Claude `/v1/messages` inbound derives
-(metadata.user_id hash, else the system+tools cohort hash) — and a request with no key stays
-keyless. An explicit provider-level `promptCacheKey: false` continues to opt out, and the flag is
-persisted through `providerConfigSeed`/`enrichProviderFromRegistry` for new configs; key-pool 429
-rotation keeps it — along with every other registry backfill — because the retry inherits the
-request's routed provider and swaps only the API key (`rotateProviderTransportOn429` in
-src/providers/key-failover.ts). If an opted-in upstream rejects the field, OpenCodex does not strip it and retry or mutate the
-saved configuration. Other OpenAI-compatible providers remain deny-by-default because strict
-backends may reject the OpenAI-specific field.
 
 ## xAI Grok hardening (official Grok Build contract parity)
 
@@ -586,28 +545,9 @@ ignored because a credit is not a token count.
 
 ## Parallel tool calls (default-on for chat providers)
 
-The openai-chat adapter buffers ALL streamed `tool_calls` deltas (keyed by `index`, falling back to
-`id`, then last-seen) and flushes them as atomic start/delta/end sequences at the terminal signal.
-This is required by the bridge's sequential tool-call contract and makes interleaved parallel
-deltas, id-only-first-chunk continuations, and whole-chunk multi-call frames all safe.
-
-Parallel tool calls are DEFAULT-ON for openai-chat providers: the adapter follows Codex's
-request-level `parallel_tool_calls` bit (default true) and routed catalog entries advertise
-`supports_parallel_tool_calls`. `OcxProviderConfig.parallelToolCalls: false` is the per-provider
-opt-out (registry-seeded, router-backfilled; an explicit user value always wins). Non-chat
-adapters advertise the catalog bit only on explicit `true`; cursor keeps its own special-casing.
-Providers with flaky parallel streaming can be opted out individually. Evidence and provider
-ledger: `devlog/_fin/260709_parallel_tool_calls/`.
 
 ## Chat structured-output compatibility
 
-The `openai-chat` adapter translates Responses `text.format` and Chat Completions
-`response_format` through one internal format, then emits `response_format` on the upstream chat
-wire. That remains the default because silently returning prose breaks clients that requested a
-JSON object or schema. A mixed-capability gateway may list exact native model ids in
-`noStructuredOutputModels`; only those models omit the wire field, while siblings keep the normal
-translation. The proxy does not infer this from provider names, localhost destinations, or a model
-family shared by unrelated upstreams.
 
 [Decision Log]
 - 목적과 의도: Recover chat models that reject `response_format` without removing structured output from models that support it.
@@ -619,7 +559,6 @@ family shared by unrelated upstreams.
 
 ## Anthropic structured-output compatibility
 
-The Anthropic adapter lowers Responses `text.format` and Chat Completions `response_format` JSON
 Schema requests to `output_config.format`. The local transform follows Anthropic's TypeScript SDK
 subset so upstream rejects neither OpenAI-only envelope fields nor unsupported schema constraints.
 The adapter merges `format` into an existing adaptive-thinking `output_config` rather than replacing
@@ -631,7 +570,6 @@ Unsupported constraints remain in `description` as model guidance instead of dis
 `$ref` return so local references remain resolvable.
 
 [Decision Log]
-- 목적과 의도: Preserve schema-constrained output when OpenAI-shaped Responses or Chat Completions requests route to Anthropic Messages.
 - 기존 구현 및 제약 조건: The parser retained the requested schema, but the Anthropic adapter dropped it; forwarding the OpenAI schema unchanged fails when it includes constraints outside Anthropic's supported subset.
 - 검토한 주요 대안: Keep tool-call emulation; forward the raw schema; depend on the full Anthropic SDK; maintain a local compatibility transform based on the SDK.
 - 선택한 방식: Merge Anthropic `output_config.format` into compatible adaptive-thinking configuration, mirror the SDK transform locally with strict `unknown` narrowing, move unsupported constraints into descriptions, and preserve root `$defs` before returning a root `$ref`.
@@ -640,14 +578,6 @@ Unsupported constraints remain in `description` as model guidance instead of dis
 
 ## Reasoning display parity (hideThinkingSummary)
 
-`hideThinkingSummary` (request reasoning summary absent/"none" — the routed catalog default) is
-honored by BOTH reasoning paths: anthropic `thinking_delta` AND raw `reasoning_raw_delta`
-(openai-chat `reasoning_content`, kiro tags). Hidden reasoning emits an envelope-only reasoning
-item (`summary: []`, txt-only `ocxr1:` `encrypted_content`, no text deltas) — invisible in the
-Codex app, so tool cells group like native models — while the text still round-trips for
-`preserveReasoningContentModels` replay. Visible mode (summary "auto") keeps the raw
-`content[reasoning_text]` shape. Diagnosis and codex-rs grouping evidence:
-`devlog/_fin/260709_native_response_pattern/`.
 
 The process-local raw-reasoning fallback is fail-closed unless a request has an explicit client
 thread plus an exact provider destination, wire adapter, final model, and physical credential
@@ -672,7 +602,6 @@ reasoning.
 
 ## Chat-to-Responses message phase inference
 
-Chat Completions streams do not carry the Responses `message.phase` field. The bridge keeps an
 unphased live message provisional while its deltas arrive, then assigns `commentary` when a later
 tool, search, reasoning, or assistant boundary proves that more work follows, and assigns
 `final_answer` only when a clean terminal `done` closes the current message. Explicit adapter
@@ -680,15 +609,6 @@ phases always win. Streaming `output_item.added` remains unphased until that fut
 known; `output_item.done` and the terminal response snapshot carry the authoritative inferred phase
 with the same item id. The batch/non-streaming bridge follows the same rule.
 
-```text
-[Decision Log]
-- 목적과 의도: Prevent Codex App from rendering one bridged Chat Completions answer as both live commentary and a second persisted final answer.
-- 기존 구현 및 제약 조건: openai-chat emits text deltas without phase, the bridge streamed them immediately, and whether text is pre-tool commentary or the terminal answer is unknowable until a later boundary arrives.
-- 검토한 주요 대안: Mark every delta final_answer; mark every delta commentary; buffer the entire answer before emitting; infer phase only when the message is finalized.
-- 선택한 방식: Keep the live added item provisional and infer commentary or final_answer at the authoritative close boundary, preserving explicit phases and item identity in done/completed output.
-- 다른 대안 대신 이 방식을 선택한 이유: Eager defaults misclassify either tool preambles or final answers, while full buffering removes live streaming; close-time inference provides correct persisted semantics without adding latency.
-- 장점, 단점 및 영향: Codex App receives a definitive phase for persisted bridged messages and avoids the duplicate-final rendering path; the provisional output_item.added event intentionally has no phase because its classification is not yet knowable.
-```
 
 ## Upstream reset retry
 
@@ -736,7 +656,6 @@ surface is listed here so a maintainer can find the owner without grepping:
 | Adapter execution support | `src/adapters/run-turn-queue.ts`, `src/adapters/tool-catalog-nudge.ts`, `src/adapters/identity.ts`, `src/adapters/image.ts`, `src/adapters/upstream-http-error.ts` | Shared machinery: turn ordering, tool-catalog nudging, client fingerprinting, image conversion, upstream error normalization. |
 | Cursor (beyond the sections above) | `src/adapters/cursor/live-transport.ts`, `src/adapters/cursor/transport-retry.ts`, `src/adapters/cursor/mcp-manager.ts`, `src/adapters/cursor/thread-continuity.ts` | Thread continuity is the point: a retry must not start a new Cursor thread. |
 | Claude Messages | `src/server/claude-messages.ts` | Routed translation, a native Anthropic passthrough branch, and `count_tokens`. |
-| Chat Completions inbound | `src/server/chat-completions.ts`, `src/chat/` | Inbound translation onto the same routing pipeline. |
 | Hosted search relay | `src/server/search.ts` | Direct relay; distinct from the web-search sidecar loop below. |
 | Image/video generation loop | `src/images/loop.ts`, `src/images/plan.ts`, `src/images/fulfill.ts`, `src/images/xai-client.ts`, `src/images/xai-video-client.ts`, `src/images/artifacts.ts` | A provider-returned image URL is downloaded into a local artifact once, then served locally; warnings stay URL-free because provider CDN URLs may embed credentials. |
 | GitHub Copilot | `src/providers/xai-transport.ts` (`resolveProviderTransport`), `src/providers/github-copilot-transport.ts` | `resolveProviderTransport` selects the Copilot transport when the routed provider name is `github-copilot`; the Copilot module then resolves its headers and base URL, and the registry seeds the provider row and model fallback. |

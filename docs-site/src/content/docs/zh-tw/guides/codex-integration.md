@@ -248,7 +248,6 @@ profile 寫入、目錄／cache refresh，以及立即與背景的 Codex 歷史�
 
 請讓單一工具負責 Codex provider 設定。若要在既有 provider manager 後方使用 OpenCodex，請把該
 provider 指向 `http://127.0.0.1:10100/v1`，並使用 Responses passthrough（Codex TOML 中
-`wire_api = "responses"`），不要做 Chat Completions translation。啟用 proxy API auth 時，也需從
 `OPENCODEX_API_AUTH_TOKEN` 傳入 `x-opencodex-api-key`，形式與上方 non-loopback provider 相同。若要讓
 OpenCodex 直接注入路由，請先將 Codex 切回內建 `openai` provider，移除任何使用者自有的根級
 `openai_base_url`，再重新執行 `ocx start`。

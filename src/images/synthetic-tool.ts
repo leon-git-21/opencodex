@@ -52,7 +52,6 @@ export function extractHostedImageGeneration(
       toolNames.add(name);
     } else if (obj.type === "function") {
       // Responses API function tools have a flat shape: {type:"function", name:"...", parameters:{...}}.
-      // Also handle the nested Chat Completions shape {type:"function", function:{name:"..."}} for safety.
       const fnName =
         typeof obj.name === "string" ? obj.name : (obj as { function?: { name?: string } }).function?.name;
       if (fnName && isImageGenClientAlias(fnName)) {

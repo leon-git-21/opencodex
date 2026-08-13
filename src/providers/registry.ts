@@ -24,7 +24,7 @@ export type MetadataModelIdNormalize = "case-insensitive";
  * translate into a Responses-shaped body and replay through `handleResponses`, so the
  * original inbound has to travel with the request or the replay looks native.
  */
-export type InboundWire = "responses" | "chat" | "anthropic";
+export type InboundWire = "responses" | "anthropic";
 
 /**
  * A per-model wire default: a bare string applies to every inbound, while the object
@@ -236,21 +236,9 @@ export interface ProviderRegistryEntry {
   /** Opt this provider into parallel tool calls (see OcxProviderConfig.parallelToolCalls). */
   parallelToolCalls?: boolean;
   /** Opt this provider into forwarding prompt_cache_key (OpenAI-specific; strict backends reject it). */
-  promptCacheKey?: boolean;
-  /**
-   * Opt-in: forward `service_tier` on the `/chat/completions` wire. Same hazard as
-   * `promptCacheKey` — an OpenAI-specific extension that strict gateways reject. Distinct from
-   * `supportsServiceTier`, which governs the Responses wire.
-   */
-  chatServiceTier?: boolean;
   /** Convert Responses custom/freeform tools to functions and restore their calls. */
   responsesCustomToolsRequireFunction?: boolean;
   autoToolChoiceOnlyModels?: string[];
-  preserveReasoningContentModels?: string[];
-  requiresReasoningPlaceholderModels?: string[];
-  reasoningSplitModels?: string[];
-  thinkingToggleModels?: string[];
-  thinkingBudgetModels?: string[];
   escapeBuiltinToolNames?: boolean;
   oauthId?: string;
   virtualModels?: Record<string, { wireModelId: string; reasoningMode: "pro" }>;
@@ -270,7 +258,7 @@ export type ProviderConfigSeed = Pick<
   | "modelMaxInputTokens" | "defaultMaxOutputTokens" | "modelMaxOutputTokens"
   | "reasoningEfforts" | "modelReasoningEfforts" | "modelDefaultReasoningEfforts" | "reasoningEffortMap" | "modelReasoningEffortMap" | "reasoningWireFormat"
   | "noVisionModels" | "noReasoningModels" | "noTemperatureModels" | "noTopPModels" | "noPenaltyModels"
-  | "autoToolChoiceOnlyModels" | "preserveReasoningContentModels" | "requiresReasoningPlaceholderModels" | "reasoningSplitModels" | "thinkingToggleModels" | "thinkingBudgetModels" | "escapeBuiltinToolNames" | "responsesCustomToolsRequireFunction"
+  | "autoToolChoiceOnlyModels" | "escapeBuiltinToolNames" | "responsesCustomToolsRequireFunction"
   | "googleMode" | "project" | "location" | "headers"
 >;
 
@@ -327,8 +315,7 @@ const OPENAI_API_GPT56_REASONING_EFFORTS = ["low", "medium", "high", "xhigh", "m
  * them at newer snapshots over time (red -> gpt-5.6-cyber, blue -> gpt-5.6-sol as of
  * 2026-08-11), so registering the ALIAS inherits future model swaps while a pinned
  * snapshot id would silently go stale. Snapshot ids are deliberately absent here.
- * Responses-only per both published endpoint tables (`v1/chat/completions` is marked
- * Not supported) — never add these to a chat-completions provider. Access needs separate
+ * Responses-only per the published endpoint tables. Access needs separate
  * Daybreak approval and provisioning, so neither is ever a default.
  * Verified 2026-08-11: developers.openai.com/api/docs/models/daybreak-red-latest.md
  * and .../daybreak-blue-latest.md
@@ -649,8 +636,8 @@ const KIMI_API_MODEL_CONTEXT_WINDOWS: Record<string, number> = Object.fromEntrie
 );
 const KIMI_API_MODEL_INPUT_MODALITIES = { "kimi-k3": ["text", "image"] };
 
-// 260715 NVIDIA NIM kimi family (issue #126): documented served ids on integrate
-// chat/completions per docs.api.nvidia.com/nim/reference/llm-apis; live /v1/models
+// 260715 NVIDIA NIM kimi family (issue #126): documented served ids on integrate;
+// live /v1/models
 // currently lists only kimi-k2.6 but the list is dynamic, so carry the documented family.
 const NVIDIA_NIM_KIMI_THINKING_MODELS = [
   "moonshotai/kimi-k2.6", "moonshotai/kimi-k2.5", "moonshotai/kimi-k2-thinking",
@@ -809,13 +796,12 @@ const DIGITALOCEAN_CHAT_COMPLETION_MODELS = [
   "glm-5.2",
   "glm-5.1",
   "glm-5",
-  // The API reference uses this native slash id in its Chat Completions example.
+  // The API reference uses this native slash id.
   "meta-llama/Meta-Llama-3.1-8B-Instruct",
 ] as const;
 const SCALEWAY_SERVERLESS_CHAT_MODELS = [
   "glm-5.2",
-  // gpt-oss-120b is intentionally omitted: Scaleway requires Responses API for tool calling,
-  // while this preset routes Codex agent tools through Chat Completions.
+  // gpt-oss-120b is intentionally omitted from this legacy metadata set.
   "qwen3.6-35b-a3b",
   "qwen3.5-397b-a17b",
   "qwen3-235b-a22b-instruct-2507",
@@ -953,9 +939,8 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     // 260709 refresh: lineup + metadata from official docs.x.ai (grok-4.5 announced 07-08);
     // grok-composer-2.5-fast kept as account-verified (absent from public docs). Evidence:
     // devlog/model_update/260709_model_refresh/001_xai_lineup.md.
-    // xAI documents Chat Completions as legacy. Keep the whole provider on the native
-    // Responses wire so Codex items, custom tools, and response state are never flattened
-    // through the Chat compatibility adapter.
+    // Keep the whole provider on the native Responses wire so Codex items, custom tools,
+    // response state, and cache affinity remain intact.
     // 260813: grok-4.6 added per the new docs.x.ai/developers/grok-4-6 page; specs mirrored
     // from grok-4.5 until the official capability/pricing tables settle.
     models: ["grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20-0309-reasoning", "grok-4.20-0309-non-reasoning", "grok-build-0.1", "grok-composer-2.5-fast"],
@@ -1042,39 +1027,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     modelContextWindows: { ...ANTHROPIC_MODEL_CONTEXT_WINDOWS },
     defaultModel: "claude-sonnet-5",
   },
-  {
-    id: "kimi",
-    label: "Kimi",
-    adapter: "openai-chat",
-    baseUrl: "https://api.kimi.com/coding/v1",
-    authKind: "oauth",
-    modelSuffixBracketStrip: true,
-    // Kimi Code Plan documents a stable session/task prompt_cache_key as required to improve
-    // cache hit rates.
-    // The chat adapter only forwards a key already on the internal request (Codex's session key,
-    // or the one the Claude /v1/messages inbound derives); the adapter itself never invents one.
-    // Evidence: https://platform.kimi.com/docs/api/chat
-    promptCacheKey: true,
-    featured: true,
-    oauthId: "kimi",
-    jawcodeBundle: "moonshot",
-    note: "Log in with your Kimi account",
-    models: KIMI_CODING_MODELS,
-    defaultModel: "kimi-k2.7-code",
-    modelContextWindows: KIMI_CODING_MODEL_CONTEXT_WINDOWS,
-    modelInputModalities: KIMI_CODING_MODEL_INPUT_MODALITIES,
-    // K3 accepts low/high/max; Codex aliases are normalized by the model-scoped wire map.
-    noReasoningModels: KIMI_CODING_NO_REASONING_MODELS,
-    modelReasoningEfforts: KIMI_CODING_REASONING_EFFORTS,
-    modelDefaultReasoningEfforts: KIMI_CODING_DEFAULT_REASONING_EFFORTS,
-    modelReasoningEffortMap: KIMI_CODING_REASONING_EFFORT_MAPS,
-    noTemperatureModels: KIMI_LOCKED_PARAMETER_MODELS,
-    noTopPModels: KIMI_LOCKED_PARAMETER_MODELS,
-    noPenaltyModels: KIMI_LOCKED_PARAMETER_MODELS,
-    autoToolChoiceOnlyModels: KIMI_AUTO_TOOL_CHOICE_ONLY_MODELS,
-    preserveReasoningContentModels: KIMI_THINKING_MODELS,
-  },
-  {
+    {
     id: "kiro",
     label: "Kiro (AWS CodeWhisperer)",
     adapter: "kiro",
@@ -1092,46 +1045,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     modelContextWindows: KIRO_MODEL_CONTEXT_WINDOWS,
     modelReasoningEfforts: KIRO_MODEL_REASONING_EFFORTS,
   },
-  {
-    // Nous Portal — Nous Research subscription gateway (same backend Hermes Agent
-    // uses). OAuth is a device grant (src/oauth/nous.ts): the access token IS the
-    // per-request inference JWT (scope inference:invoke), refresh tokens are
-    // single-use and rotated on every refresh. Catalog is a mix of paid models
-    // (billed against the Portal subscription) and `:free` slugs (e.g.
-    // tencent/hy3:free, stepfun/step-3.7-flash:free, inclusionai/ling-3.0-flash:free);
-    // free-tier gating is decided live by the Portal per account, so discovery
-    // from the signed-in account is authoritative; the static seed below is the
-    // logged-out fallback and only lists free models verified on a real account
-    // (2026-08-10): the Portal free list is authoritative and currently has
-    // exactly 4 :free models: tencent/hy3:free, poolside/laguna-s-2.1:free,
-    // stepfun/step-3.7-flash:free, poolside/laguna-xs-2.1:free.
-    // inclusionai/ling-3.0-flash:free was removed from the Portal free list
-    // (404 on the inference API since 2026-08-07) and must not be seeded.
-    id: "nous",
-    label: "Nous Portal",
-    adapter: "openai-chat",
-    baseUrl: "https://inference-api.nousresearch.com/v1",
-    authKind: "oauth",
-    oauthId: "nous",
-    featured: true,
-    // Mixed free + paid provider: the free tier is per-model (the `:free`
-    // slugs), not a property of the whole provider, so freeTier stays false to
-    // avoid implying every model is free.
-    freeTier: false,
-    dashboardUrl: "https://portal.nousresearch.com",
-    defaultModel: "tencent/hy3:free",
-    liveModels: true,
-    models: ["tencent/hy3:free", "poolside/laguna-s-2.1:free", "stepfun/step-3.7-flash:free", "poolside/laguna-xs-2.1:free"],
-    modelDiscovery: {
-      // Resolves against effectiveBaseUrl (registry baseUrl .../v1) to the same
-      // canonical endpoint https://inference-api.nousresearch.com/v1/models.
-      path: "models",
-      maxResponseBytes: 262_144,
-      maxModels: 512,
-    },
-    note: "Nous Research subscription gateway. OAuth device login with your own Portal account; mixed paid + :free models discovered live (fallback seed 2026-08-10: tencent/hy3:free, poolside/laguna-s-2.1:free, stepfun/step-3.7-flash:free, poolside/laguna-xs-2.1:free).",
-  },
-  {
+    {
     id: "openai-apikey",
     label: "OpenAI API",
     adapter: "openai-responses",
@@ -1181,203 +1095,10 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     noVisionModels: UMANS_TEXT_ONLY_MODELS,
     escapeBuiltinToolNames: true,
   },
-  {
-    id: "opencode-go", label: "opencode go", adapter: "openai-chat", baseUrl: "https://opencode.ai/zen/go/v1",
-    authKind: "key", featured: true, dashboardUrl: "https://opencode.ai/auth", defaultModel: "kimi-k2.7-code",
-    jawcodeBundle: "opencode-go", note: "GLM, DeepSeek, Kimi, Qwen, MiMo…",
-    /* [Decision Log]
-    - 목적과 의도: Route GPT 5.6 Luna to the Responses endpoint that OpenCode Go documents for that exact model.
-    - 기존 구현 및 제약 조건: The provider is mixed-wire but its provider-wide `openai-chat` adapter sent Luna to `/chat/completions`; explicit user `modelAdapters` entries must remain authoritative.
-    - 검토한 주요 대안: Change the whole provider to Responses; infer the wire from model-family names; add one registry-only exact-model default.
-    - 선택한 방식: Declare only `gpt-5.6-luna` as `openai-responses` through the existing registry default mechanism.
-    - 다른 대안 대신 이 방식을 선택한 이유: OpenCode Go documents sibling models on Chat or Anthropic endpoints, and an exact registry default preserves both those routes and explicit opt-out precedence.
-    - 장점, 단점 및 영향: Luna reaches `/responses` from every inbound surface without changing siblings; a future upstream endpoint change requires an evidence-backed registry update.
-    */
-    modelWireDefaults: { "gpt-5.6-luna": "openai-responses" },
-    modelContextWindows: { "kimi-k3": KIMI_K3_STANDARD_CONTEXT_WINDOW },
-    modelInputModalities: { "kimi-k3": ["text", "image"] },
-    modelReasoningEfforts: {
-      "glm-5.2": ZAI_GLM_52_REASONING_EFFORTS,
-      "kimi-k3": KIMI_CODING_K3_REASONING_EFFORTS,
-      "kimi-k2.7-code": [],
-      "kimi-k2.7-code-highspeed": [],
-      ...Object.fromEntries(OPENCODE_GO_THINKING_TOGGLE_MODELS.map(id => [id, THINKING_TOGGLE_EFFORTS])),
-      ...Object.fromEntries(OPENCODE_GO_THINKING_BUDGET_MODELS.map(id => [id, THINKING_BUDGET_EFFORTS])),
-      ...Object.fromEntries(DEEPSEEK_THINKING_MODELS.map(id => [id, deepseekThinkingEffortsFor(id)])),
-    },
-    modelDefaultReasoningEfforts: { "kimi-k3": "max" },
-    // glm-5.2 uses identity labels now that `max` is a native Codex level (no alias map);
-    // the thinking-toggle map is a REAL wire alias (effort -> enabled/disabled) and stays.
-    modelReasoningEffortMap: {
-      "kimi-k3": KIMI_CODING_K3_REASONING_EFFORT_MAP,
-      ...Object.fromEntries(OPENCODE_GO_THINKING_TOGGLE_MODELS.map(id => [id, THINKING_TOGGLE_MAP])),
-      ...Object.fromEntries(DEEPSEEK_THINKING_MODELS.map(id => [id, deepseekReasoningMapFor(id)])),
-    },
-    modelSupportsReasoningSummaries: {
-      "glm-5.2": true,
-      "glm-5.1": true,
-      "glm-5": true,
-      ...Object.fromEntries(DEEPSEEK_THINKING_MODELS.map(id => [id, true])),
-    },
-    thinkingToggleModels: OPENCODE_GO_THINKING_TOGGLE_MODELS,
-    thinkingBudgetModels: THINKING_BUDGET_MODELS,
-    noReasoningModels: ["kimi-k2.7-code", "kimi-k2.7-code-highspeed"],
-    // Text-only Zen Go models (jawcode metadata) — the vision sidecar describes images for
-    // every model listed here (and the catalog advertises image input on their behalf).
-    // Kimi K2.7 Code accepts text+image+video: do NOT list it here.
-    noVisionModels: [
-      "glm-5.2", "glm-5", "glm-5.1",
-      "deepseek-v4-flash", "deepseek-v4-pro",
-      "mimo-v2-pro", "mimo-v2.5-pro",
-      "minimax-m2.5", "minimax-m2.7",
-      "qwen3.7-max",
-    ],
-    noTemperatureModels: ["kimi-k3", "kimi-k2.7-code", "kimi-k2.7-code-highspeed"],
-    noTopPModels: ["kimi-k3", "kimi-k2.7-code", "kimi-k2.7-code-highspeed"],
-    noPenaltyModels: ["kimi-k3", "kimi-k2.7-code", "kimi-k2.7-code-highspeed"],
-    autoToolChoiceOnlyModels: ["kimi-k2.7-code", "kimi-k2.7-code-highspeed"],
-    // Issue #78: DeepSeek V4 thinking mode requires reasoning_content replay on tool-call turns.
-    preserveReasoningContentModels: ["glm-5.2", "kimi-k3", "kimi-k2.7-code", "kimi-k2.7-code-highspeed", ...DEEPSEEK_THINKING_MODELS],
-  },
-  {
-    id: "neuralwatt",
-    label: "Neuralwatt Cloud",
-    adapter: "openai-chat",
-    baseUrl: "https://api.neuralwatt.com/v1",
-    authKind: "key",
-    dashboardUrl: "https://portal.neuralwatt.com",
-    defaultModel: "glm-5.2",
-    // 2026-07-10 live /v1/models: K2.5 rows were removed and GLM-5.2 short variants added.
-    // Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md and https://api.neuralwatt.com/v1/models.
-    models: [
-      "glm-5.2", "glm-5.2-fast", "glm-5.2-short", "glm-5.2-short-fast",
-      "kimi-k2.6", "kimi-k2.6-fast",
-      "kimi-k2.7-code",
-      "qwen3.5-397b", "qwen3.5-397b-fast", "qwen3.6-35b", "qwen3.6-35b-fast",
-    ],
-    // Neuralwatt's /v1/models metadata is authoritative; these static hints are the offline fallback.
-    modelReasoningEfforts: {
-      "glm-5.2": ZAI_GLM_52_REASONING_EFFORTS,
-      "glm-5.2-fast": [],
-      "glm-5.2-short": ZAI_GLM_52_REASONING_EFFORTS,
-      "glm-5.2-short-fast": [],
-      "kimi-k2.6": [],
-      "kimi-k2.6-fast": [],
-      "kimi-k2.7-code": [],
-      // Qwen3.x uses thinking_budget, NOT graded reasoning_effort; the adapter maps the five
-      // Codex picker levels onto budget fractions.
-      "qwen3.5-397b": THINKING_BUDGET_EFFORTS,
-      "qwen3.5-397b-fast": [],
-      "qwen3.6-35b": THINKING_BUDGET_EFFORTS,
-      "qwen3.6-35b-fast": [],
-    },
-    thinkingBudgetModels: THINKING_BUDGET_MODELS,
-    noReasoningModels: ["glm-5.2-fast", "glm-5.2-short-fast", "kimi-k2.6-fast", "qwen3.5-397b-fast", "qwen3.6-35b-fast"],
-    noVisionModels: ["glm-5.2", "glm-5.2-fast", "glm-5.2-short", "glm-5.2-short-fast", "qwen3.5-397b", "qwen3.5-397b-fast"],
-    noTemperatureModels: ["kimi-k2.7-code"],
-    noTopPModels: ["kimi-k2.7-code"],
-    noPenaltyModels: ["kimi-k2.7-code"],
-    autoToolChoiceOnlyModels: ["kimi-k2.7-code"],
-    preserveReasoningContentModels: NEURALWATT_REASONING_HISTORY_MODELS,
-  },
-  { id: "openrouter", label: "OpenRouter", adapter: "openai-chat", baseUrl: "https://openrouter.ai/api/v1", authKind: "key", featured: true, dashboardUrl: "https://openrouter.ai/keys", jawcodeBundle: "openrouter", models: ["anthropic/claude-sonnet-5", ...OPENROUTER_GPT56_MODELS], modelContextWindows: { "anthropic/claude-sonnet-5": 1_000_000, ...OPENROUTER_GPT56_CONTEXT_WINDOWS } },
-  {
-    // Primary sources checked 2026-08-02:
-    // - docs.cline.bot/getting-started/clinepass publishes this exact catalog and explicitly
-    //   authorizes using the full slugs through Cline's external API.
-    // - docs.cline.bot/api/chat-completions and /api/errors define the endpoint, reasoning delta,
-    //   and choice-scoped mid-stream error contract.
-    // - Cline's official catalog source resolves per-model capabilities through OpenRouter data;
-    //   the static context/modality snapshot below was cross-checked against that catalog.
-    // - cline.bot/tos identifies Cline Bot Inc. as the operator. Maintenance owner: @lidge-jun.
-    id: "cline-pass",
-    label: "ClinePass",
-    adapter: "openai-chat",
-    baseUrl: "https://api.cline.bot/api/v1",
-    authKind: "key",
-    dashboardUrl: "https://app.cline.bot",
-    defaultModel: "cline-pass/kimi-k3",
-    models: CLINE_PASS_MODELS,
-    modelContextWindows: CLINE_PASS_MODEL_CONTEXT_WINDOWS,
-    modelInputModalities: CLINE_PASS_MODEL_INPUT_MODALITIES,
-    noVisionModels: CLINE_PASS_TEXT_ONLY_MODELS,
-    // Only low and the `reasoning: { enabled, effort }` request shape have been accepted by a live
-    // ClinePass request. Neither wire detail is currently documented, so clamp higher Codex
-    // requests to the verified tier until the gateway documents or is live-probed more broadly.
-    reasoningEfforts: ["low"],
-    reasoningWireFormat: "gateway-object",
-    preserveCustomDestination: true,
-    note: "ClinePass subscription API. Uses a Cline API key and the full cline-pass/<model> upstream slug; quota is shared across the account's rolling 5-hour, weekly, and monthly limits.",
-  },
-  // Cline API (usage-billing): OpenAI-compatible Chat Completions. Model IDs follow the
+          // Cline API model IDs follow the
   // OpenRouter-style `provider/model` convention. Live /models discovery is key-gated (401
   // without auth), so the static seed is the cold-start fallback. Evidence: docs.cline.bot/api/*.
-  {
-    id: "cline",
-    label: "Cline",
-    adapter: "openai-chat",
-    baseUrl: "https://api.cline.bot/api/v1",
-    authKind: "key",
-    dashboardUrl: "https://app.cline.bot",
-    liveModels: true,
-    defaultModel: "anthropic/claude-sonnet-4-6",
-    models: [
-      "anthropic/claude-sonnet-4-6",
-      "openai/gpt-4o",
-      "google/gemini-2.5-pro",
-      "deepseek/deepseek-chat",
-      "minimax/minimax-m2.5",
-    ],
-    preserveCustomDestination: true,
-    note: "Cline usage-billing API: one key, 100+ models, OpenRouter-style ids. Promotional free models are IDE/CLI-only per Cline docs; minimax/minimax-m2.5 is the documented API free experimentation model.",
-  },
-  {
-    // OrcaRouter: OpenAI-compatible adaptive router (api.orcarouter.ai). Model ids are
-    // vendor-namespaced (`<vendor>/<model>`) and pass through to the upstream as-is.
-    // The default pins a tool-capable model; the adaptive `orcarouter/auto` router is also
-    // selectable. Live-verified 2026-07-20: /v1/chat/completions accepts the `tools` field
-    // and routes to a function-calling-capable upstream.
-    id: "orcarouter", label: "OrcaRouter", adapter: "openai-chat", baseUrl: "https://api.orcarouter.ai/v1",
-    authKind: "key", dashboardUrl: "https://www.orcarouter.ai/console",
-    defaultModel: "openai/gpt-5.5",
-    models: [
-      "openai/gpt-5.5",
-      "anthropic/claude-opus-4.8",
-      "google/gemini-3.5-flash",
-      "deepseek/deepseek-v4-pro",
-      "orcarouter/auto",
-    ],
-    // Text-only models → the vision sidecar describes images instead.
-    noVisionModels: ["deepseek/deepseek-v4-pro"],
-    // Reasoning/temperature behavior verified live 2026-07-20 against api.orcarouter.ai:
-    // - openai/gpt-5.5 accepts reasoning_effort none|low|medium|high|xhigh but rejects `max` (400),
-    //   so advertise up to xhigh and let mapReasoningEffort clamp a `max`/`ultra` request to xhigh.
-    // - deepseek/deepseek-v4-pro mirrors the direct-DeepSeek wiring (thinking-effort map +
-    //   reasoning_content history replay) so the namespaced selection behaves identically.
-    // - temperature is accepted by every seeded model (gpt-5.5, claude-opus-4.8, deepseek-v4-pro all
-    //   returned 200), so no noTemperatureModels entry is warranted here.
-    modelReasoningEfforts: {
-      "openai/gpt-5.5": ["low", "medium", "high", "xhigh"],
-      "deepseek/deepseek-v4-pro": deepseekThinkingEffortsFor("deepseek/deepseek-v4-pro"),
-    },
-    modelReasoningEffortMap: { "deepseek/deepseek-v4-pro": deepseekReasoningMapFor("deepseek/deepseek-v4-pro") },
-    preserveReasoningContentModels: ["deepseek/deepseek-v4-pro"],
-    note: "OpenAI-compatible adaptive router. Default is a tool-capable model; orcarouter/auto (adaptive routing) is also selectable. Full catalog: https://www.orcarouter.ai/models",
-  },
-  {
-    // BizRouter: Korean enterprise LLM gateway (api.bizrouter.ai). Model ids are
-    // vendor-namespaced (`<vendor>/<model>`) and pass through to the upstream as-is.
-    // Live-verified 2026-07-24: /v1/chat/completions accepts the `tools` field and
-    // streams, and GET /v1/models returns the per-API-key allowed catalog in the
-    // OpenAI list shape, so live model discovery narrows to what the key can use.
-    id: "bizrouter", label: "BizRouter", adapter: "openai-chat", baseUrl: "https://api.bizrouter.ai/v1",
-    authKind: "key", dashboardUrl: "https://bizrouter.ai/settings/keys",
-    defaultModel: "openai/gpt-5.6-sol",
-    models: ["openai/gpt-5.6-sol", "anthropic/claude-sonnet-5", "google/gemini-3.5-flash"],
-    note: "Korean enterprise LLM gateway. Per-key allowed models are discovered live from /v1/models. Full catalog: https://bizrouter.ai/models",
-  },
-  { id: "groq", label: "Groq", adapter: "openai-chat", baseUrl: "https://api.groq.com/openai/v1", authKind: "key", featured: true, dashboardUrl: "https://console.groq.com/keys" },
-  // 2026-07-10 Gemini API refresh: Tier-2 ai.google.dev evidence recorded in
+          // 2026-07-10 Gemini API refresh: Tier-2 ai.google.dev evidence recorded in
   // devlog/_plan/260710_provider_hardening/001_research_frontier.md.
   {
     id: "google", label: "Google Gemini", adapter: "google", baseUrl: "https://generativelanguage.googleapis.com", authKind: "key", featured: true,
@@ -1396,496 +1117,9 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
   { id: "google-vertex", label: "Google Vertex AI", adapter: "google", baseUrl: "https://aiplatform.googleapis.com", authKind: "key", dashboardUrl: "https://console.cloud.google.com/vertex-ai", defaultModel: "gemini-3-pro", googleMode: "vertex", jawcodeBundle: "google", extraMetadataAliases: ["gemini-vertex"] },
   { id: "google-antigravity", label: "Google Antigravity", adapter: "google", baseUrl: "https://daily-cloudcode-pa.googleapis.com", authKind: "oauth", dashboardUrl: "https://antigravity.google", models: ANTIGRAVITY_MODELS, liveModels: true, defaultModel: "gemini-3.6-flash", modelContextWindows: ANTIGRAVITY_MODEL_CONTEXT_WINDOWS, modelInputModalities: ANTIGRAVITY_MODEL_INPUT_MODALITIES, modelReasoningEfforts: ANTIGRAVITY_MODEL_EFFORTS, googleMode: "cloud-code-assist", jawcodeBundle: "google", extraMetadataAliases: ["antigravity", "gemini-antigravity"] },
   { id: "azure-openai", label: "Azure OpenAI", adapter: "azure-openai", baseUrl: "https://{resource}.openai.azure.com/openai", authKind: "key", featured: true, dashboardUrl: "https://portal.azure.com" },
-  { id: "ollama", label: "Ollama (local)", adapter: "openai-chat", baseUrl: "http://localhost:11434/v1", authKind: "local", allowPrivateNetworkByDefault: true, allowBaseUrlOverride: true, featured: true, note: "Local — key usually blank" },
-  { id: "vllm", label: "vLLM (local)", adapter: "openai-chat", baseUrl: "http://localhost:8000/v1", authKind: "local", allowPrivateNetworkByDefault: true, allowBaseUrlOverride: true, featured: true, note: "Local — key usually blank" },
-  { id: "lm-studio", label: "LM Studio (local)", adapter: "openai-chat", baseUrl: "http://localhost:1234/v1", authKind: "local", allowPrivateNetworkByDefault: true, allowBaseUrlOverride: true, featured: true, note: "Local — no key needed" },
-  {
-    id: "deepseek",
-    label: "DeepSeek",
-    baseUrl: "https://api.deepseek.com",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://platform.deepseek.com/api_keys",
-    // Route DeepSeek's own catalog bundle so routed rebuilds restore the official
-    // context window from the vendored model-metadata bundle instead of falling
-    // back to the 128k strict-fields default (scripts/model-metadata.source.json,
-    // verified 2026-08-08).
-    jawcodeBundle: "deepseek",
-    // deepseek-chat/deepseek-reasoner were deprecated upstream on 2026-07-24 15:59 UTC;
-    // official identifiers are now deepseek-v4-flash / deepseek-v4-pro. They stay in
-    // the list only as compatibility aliases so existing saved configs and requests
-    // keep validating and routing (they previously mapped to v4-flash; devlog
-    // _fin/260710_provider_hardening/002_research_cn.md). The current offerings are
-    // the V4 ids — defaultModel and the model-specific wiring above use them.
-    models: ["deepseek-chat", "deepseek-reasoner", ...DEEPSEEK_THINKING_MODELS],
-    defaultModel: "deepseek-v4-flash",
-    // Official DeepSeek Codex setup (codex-deepseek-setup.sh) advertises 1,048,576
-    // for both V4 models; the older 1,000,000 figure was a rounded approximation.
-    modelContextWindows: { "deepseek-v4-flash": 1_048_576, "deepseek-v4-pro": 1_048_576 },
-    // DeepSeek documents both V4 models as native Responses API models adapted for Codex
-    // (model table marks Responses API ✓ for flash and pro; the /responses reference lists
-    // both ids as accepted `model` values — verified 2026-08-13 with the V4 Pro GA,
-    // version label DeepSeek-V4-Pro-0813).
-    modelWireDefaults: {
-      // Codex speaks Responses natively and DeepSeek ships a Codex-compatible
-      // apply_patch tool on that wire, so a Responses inbound goes straight out with
-      // no translation. Claude Code and OpenAI-compatible clients keep the
-      // provider-wide Chat wire: DeepSeek serves Chat Completions natively too, so
-      // translating them into Responses would add a hop onto our newest upstream path
-      // for no gain.
-      "deepseek-v4-flash": { wire: "openai-responses", inbound: ["responses"] },
-      "deepseek-v4-pro": { wire: "openai-responses", inbound: ["responses"] },
-    },
-    // The #875-era bounded-JSON force (`modelResponsesUpstreamStreaming`) is retired
-    // for this entry: the official guide documents a `response.completed` /
-    // `response.incomplete` / `response.failed` terminal with NO `data: [DONE]`
-    // sentinel, and live probes (2026-08-07, including the tool-result replay shape
-    // that originally stalled) close on the terminal. The relay's terminal boundary
-    // (src/server/relay.ts) already cuts the stream at that event and synthesizes
-    // `[DONE]`, so forcing stream:false only delayed every byte until generation
-    // finished (28-46 s of silence on long turns). The registry knob itself remains
-    // for providers that need it — re-adding one line here restores the old policy.
-    // Evidence: https://api-docs.deepseek.com/guides/responses_api/ +
-    // devlog/_plan/260807_deepseek_responses_streaming/000_plan.md.
-    // Current official streams normally carry a real terminal; retain a narrow grace
-    // repair for the historical shape that closes after a complete graph without one.
-    modelResponsesTerminalRepair: { "deepseek-v4-flash": { graceMs: 5_000 }, "deepseek-v4-pro": { graceMs: 5_000 } },
-    // DeepSeek's Responses route emits bare UUID item ids, which leave Codex
-    // clients stuck on an uncommitted turn (#938). Client-facing only — raw
-    // continuation snapshots keep the upstream ids.
-    responsesItemIdRepair: { repairInvalidIds: true, repairMissingTerminalIds: true },
-    // DeepSeek's Responses route is `POST /responses` with no `/v1` segment. Without
-    // this the passthrough adapter falls back to its legacy `/v1/responses`
-    // construction and the wire above can never route.
-    // Evidence: https://api-docs.deepseek.com/api/create-response/
-    responsesPath: "/responses",
-    // DeepSeek's Responses reference does not list `service_tier`; unsupported
-    // parameters are documented as silently ignored, but the fail-closed policy
-    // strips the field rather than forwarding a knob the upstream never asked for.
-    supportsServiceTier: false,
-    // DeepSeek's Responses compatibility guide accepts plaintext reasoning items and
-    // merges them into the adjacent assistant message, so replayed reasoning must
-    // not be blanked the way the ChatGPT backend requires. (Whether the Responses
-    // route REQUIRES replay on tool-call continuations is an inference from the
-    // Chat Thinking-Mode docs, not a confirmed Responses contract.)
-    preserveResponsesReasoningContent: true,
-    // "The API is stateless: responses and conversations are not stored on the
-    // server." https://api-docs.deepseek.com/api/create-response/
-    statelessResponses: true,
-    // DeepSeek rejects a valid Codex continuation when hook-provided developer
-    // context splits a call from its result (#1292); parallel calls remain one
-    // reasoning-bearing assistant batch rather than being split per pair (#1477).
-    requiresAdjacentResponsesToolResults: true,
-    /* [Decision Log]
-    - 목적: DeepSeek V4 thinking mode multi-turn/tool-call requests must replay prior assistant reasoning_content.
-    - 대안 분석: Globally preserve reasoning_content for all OpenAI-compatible models; preserve it for legacy deepseek-reasoner too; mark only V4 thinking models in registry metadata.
-    - 선택 근거: DeepSeek V4 thinking mode requires history replay, while older DeepSeek reasoner has different compatibility rules. A model-scoped registry flag fixes built-in and stale saved configs without broad provider regressions.
-    */
-    modelReasoningEfforts: Object.fromEntries(DEEPSEEK_THINKING_MODELS.map(id => [id, deepseekThinkingEffortsFor(id)])),
-    modelReasoningEffortMap: Object.fromEntries(DEEPSEEK_THINKING_MODELS.map(id => [id, deepseekReasoningMapFor(id)])),
-    modelSupportsReasoningSummaries: Object.fromEntries(DEEPSEEK_THINKING_MODELS.map(id => [id, true])),
-    preserveReasoningContentModels: DEEPSEEK_THINKING_MODELS,
-    // Issue #88: every DeepSeek API model is text-only input (no image support upstream) — the
-    // vision sidecar describes attached images for them, and the catalog advertises image input
-    // on their behalf (same treatment as opencode-go's DeepSeek V4 entries above).
-    noVisionModels: ["deepseek-chat", "deepseek-reasoner", ...DEEPSEEK_THINKING_MODELS],
-  },
-  // llama-3.3-70b was deprecated by Cerebras on 2026-02-16. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
-  { id: "cerebras", label: "Cerebras", baseUrl: "https://api.cerebras.ai/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://cloud.cerebras.ai/platform/apikeys", defaultModel: "gpt-oss-120b" },
-  {
-    // Primary sources checked 2026-08-08:
-    // - https://chutes.ai/pricing documents the shared llm.chutes.ai/v1 OpenAI-compatible
-    //   gateway, Bearer API keys, and chat completions. Its public
-    //   https://llm.chutes.ai/v1/models response supplies supported_features for filtering.
-    // - https://chutes.ai/terms identifies Chutes Global Corp as the platform operator, applies
-    //   to API consumers, and directs production/high-volume automated inference to PAYGO.
-    //   Maintainer: @olddonkey; no affiliation with Chutes.
-    id: "chutes",
-    label: "Chutes",
-    baseUrl: "https://llm.chutes.ai/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://chutes.ai/auth/start",
-    liveModels: true,
-    preserveCustomDestination: true,
-    // The public model catalog cannot prove that a supplied Bearer key is valid.
-    apiKeyValidation: "unknown",
-    // Chutes documents tool calling, but not a provider-wide parallel tool-call contract.
-    parallelToolCalls: false,
-    // The live catalog reports reasoning support, but not a stable effort ladder.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 256 * 1024,
-      maxModels: 128,
-      filter: {
-        // The shared LLM catalog also contains rows without native tool support. Codex needs a
-        // complete agent loop, so admit only rows whose live metadata advertises tools.
-        allOf: [{ path: ["supported_features"], containsAny: ["tools"] }],
-      },
-    },
-    note: "Shared OpenAI-compatible LLM gateway only; live discovery exposes tool-capable rows. User-deployed custom Chute endpoints and non-LLM APIs require a custom provider.",
-  },
-  {
-    id: "deepinfra",
-    label: "DeepInfra",
-    baseUrl: "https://api.deepinfra.com/v1/openai",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://deepinfra.com/dash/api_keys",
-    liveModels: true,
-    preserveCustomDestination: true,
-    modelDiscovery: {
-      // DeepInfra documents the OpenAI model catalog outside the chat-compatible `/v1/openai`
-      // namespace, so keep this destination registry-owned instead of deriving it from baseUrl.
-      url: "https://api.deepinfra.com/v1/models",
-      maxResponseBytes: 512 * 1024,
-      maxModels: 512,
-      filter: {
-        allOf: [{ path: ["metadata", "tags"], containsAny: ["chat"] }],
-      },
-    },
-    note: "OpenAI-compatible chat models only; live discovery excludes non-chat rows from DeepInfra's mixed model catalog.",
-  },
-  {
-    id: "hyperbolic",
-    label: "Hyperbolic",
-    baseUrl: "https://api.hyperbolic.xyz/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://app.hyperbolic.ai",
-    liveModels: true,
-    preserveCustomDestination: true,
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 256 * 1024,
-      maxModels: 256,
-    },
-    note: "Serverless text and vision-language chat models only; Hyperbolic's separate image, audio, and GPU endpoints are out of scope.",
-  },
-  {
-    // Primary sources checked 2026-08-03:
-    // - docs.nscale.com documents the production OpenAI-compatible endpoint, bearer service
-    //   tokens, /v1/models, and a tool-calling request using this exact Llama model id.
-    // - nscale.com/policies/terms-conditions identifies Nscale AS as the service operator and
-    //   covers customers using its public-cloud inference offering. Maintainer: @olddonkey;
-    //   no affiliation with Nscale.
-    id: "nscale",
-    label: "Nscale Serverless Inference",
-    baseUrl: "https://inference.api.nscale.com/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://console.nscale.com",
-    defaultModel: "meta-llama/Llama-3.1-8B-Instruct",
-    models: ["meta-llama/Llama-3.1-8B-Instruct"],
-    liveModels: true,
-    preserveCustomDestination: true,
-    // Nscale documents tools but not parallel tool calls. Keep requests serialized.
-    parallelToolCalls: false,
-    // The API schema accepts reasoning_effort, but does not publish per-model tiers.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 256 * 1024,
-      maxModels: 256,
-      filter: {
-        // Nscale's catalog mixes chat, image, and embedding rows without a modality field.
-        // Admit only the exact model used in its official tool-calling API example.
-        allOf: [{ path: ["id"], equalsAny: ["meta-llama/Llama-3.1-8B-Instruct"] }],
-      },
-    },
-    note: "Serverless OpenAI-compatible inference. Live discovery admits only the tool-capable model established by Nscale's official API example; other mixed-catalog rows remain hidden pending equivalent evidence.",
-  },
-  {
-    // Primary sources checked 2026-08-03:
-    // - docs.vultr.com documents the fixed OpenAI-compatible base URL, per-subscription bearer
-    //   key, /v1/models, and states that tool calling is currently limited to kimi-k2-instruct.
-    // - Vultr's official properties identify VULTR as a The Constant Company, LLC trademark and
-    //   document customer API integrations. Maintainer: @olddonkey; no affiliation with Vultr.
-    id: "vultr",
-    label: "Vultr Serverless Inference",
-    baseUrl: "https://api.vultrinference.com/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://my.vultr.com",
-    defaultModel: "kimi-k2-instruct",
-    models: ["kimi-k2-instruct"],
-    liveModels: true,
-    preserveCustomDestination: true,
-    parallelToolCalls: false,
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 256 * 1024,
-      maxModels: 256,
-      filter: {
-        // Vultr explicitly limits tool calling to this model. A coding agent must not select
-        // another chat model that cannot complete its tool loop.
-        allOf: [{ path: ["id"], equalsAny: ["kimi-k2-instruct"] }],
-      },
-    },
-    note: "Serverless Inference subscription API. Live discovery exposes only kimi-k2-instruct because Vultr documents it as the sole tool-calling model.",
-  },
-  {
-    id: "baseten",
-    label: "Baseten Model APIs",
-    baseUrl: "https://inference.baseten.co/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://app.baseten.co/settings/api_keys",
-    liveModels: true,
-    preserveCustomDestination: true,
-    // Baseten's Chat Completions contract documents parallel_tool_calls as default-on.
-    parallelToolCalls: true,
-    // Baseten says models outside its reasoning table do not support reasoning. Keep
-    // unknown/new live slugs conservative until an official-docs registry refresh proves it.
-    reasoningEfforts: [],
-    modelReasoningEfforts: BASETEN_MODEL_REASONING_EFFORTS,
-    modelReasoningEffortMap: BASETEN_MODEL_REASONING_EFFORT_MAP,
-    modelDefaultReasoningEfforts: BASETEN_MODEL_DEFAULT_REASONING_EFFORTS,
-    modelInputModalities: BASETEN_MODEL_INPUT_MODALITIES,
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 1_048_576,
-      maxModels: 256,
-    },
-    note: "Shared Model APIs only (personal API key, or team key with Call Model APIs access); dedicated Truss predict endpoints are outside this preset.",
-  },
-  {
-    id: "commandcode",
-    label: "Command Code - API",
-    adapter: "openai-chat",
-    baseUrl: "https://api.commandcode.ai/provider/v1",
-    authKind: "key",
-    dashboardUrl: "https://commandcode.ai/studio/",
-    liveModels: true,
-    preserveCustomDestination: true,
-    defaultModel: "deepseek/deepseek-v4-flash",
-    // The default is also the cold-start seed: live discovery failure must not empty the catalog
-    // for a freshly configured provider with no stale cache (issue #308 pattern).
-    models: ["deepseek/deepseek-v4-flash"],
-    // The public model catalog is unauthenticated, so a Bearer probe cannot prove key validity.
-    apiKeyValidation: "unknown",
-    // The public catalog reports ids/context windows only; no trustworthy reasoning contract.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 256 * 1024,
-      maxModels: 256,
-    },
-    // Verified 2026-08-03: public /provider/v1/models returns 51 rows; /chat/completions returns
-    // 401 UNAUTHORIZED without a Bearer key. Primary source: https://commandcode.ai/docs/provider.
-    note: "Command Code Provider API (OpenAI-compatible); API access requires the Provider plan. Use `ocx login command-code` for OAuth account login (imports an existing local Command Code CLI credential when present). Docs: https://commandcode.ai/docs/provider.",
-  },
-  {
-    id: "sambanova",
-    label: "SambaNova Cloud",
-    baseUrl: "https://api.sambanova.ai/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://cloud.sambanova.ai/apis",
-    liveModels: true,
-    preserveCustomDestination: true,
-    apiKeyValidation: "unknown",
-    // SambaNova documents this request field but does not yet support parallel function calls.
-    parallelToolCalls: false,
-    // The public catalog does not report a trustworthy per-model reasoning contract.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 128 * 1024,
-      maxModels: 128,
-    },
-    note: "SambaNova Cloud text-generation models only; private SambaStudio deployment endpoints are outside this preset.",
-  },
-  {
-    id: "nebius",
-    label: "Nebius Token Factory",
-    baseUrl: "https://api.tokenfactory.nebius.com/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://tokenfactory.nebius.com",
-    liveModels: true,
-    preserveCustomDestination: true,
-    // The public tools guide documents single function selection, not parallel tool calls.
-    parallelToolCalls: false,
-    // Missing reasoning metadata must not promote a model to Codex's full fallback ladder.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      query: { verbose: "true" },
-      maxResponseBytes: 512 * 1024,
-      maxModels: 512,
-      filter: {
-        // Keep rows whose reported architecture output includes text (for example,
-        // text->text or text+image->text); embedding and image-generation rows are excluded.
-        allOf: [{ path: ["architecture", "modality"], containsAny: ["->text"] }],
-      },
-    },
-    note: "Shared Token Factory text-output inference only; live discovery excludes embedding and image-generation rows.",
-  },
-  {
-    id: "digitalocean",
-    label: "DigitalOcean Serverless Inference",
-    baseUrl: "https://inference.do-ai.run/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://cloud.digitalocean.com/model-studio/manage-keys",
-    liveModels: true,
-    preserveCustomDestination: true,
-    // The Chat Completions contract documents function calls but not universal parallel support.
-    parallelToolCalls: false,
-    // Unknown catalog rows must not inherit Codex's full fallback reasoning ladder.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 256 * 1024,
-      maxModels: 256,
-      filter: {
-        allOf: [{ path: ["id"], equalsAny: DIGITALOCEAN_CHAT_COMPLETION_MODELS }],
-      },
-    },
-    note: "Shared Serverless Inference Chat Completions only; agent-specific, dedicated, Responses-only, embedding, and media-generation models are outside this preset.",
-  },
-  {
-    id: "scaleway",
-    label: "Scaleway Generative APIs",
-    baseUrl: "https://api.scaleway.ai/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://console.scaleway.com/generative-api",
-    liveModels: true,
-    freeTier: true,
-    preserveCustomDestination: true,
-    // Parallel support varies by model; avoid advertising it as a provider-wide capability.
-    parallelToolCalls: false,
-    // The generic `/models` rows carry no trustworthy reasoning metadata.
-    reasoningEfforts: [],
-    modelInputModalities: SCALEWAY_MODEL_INPUT_MODALITIES,
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 128 * 1024,
-      maxModels: 128,
-      filter: {
-        allOf: [{ path: ["id"], equalsAny: SCALEWAY_SERVERLESS_CHAT_MODELS }],
-      },
-    },
-    note: "Shared Generative APIs Serverless Chat Completions only; project-qualified and dedicated deployment hosts require a custom provider.",
-  },
-  {
-    // Primary sources checked 2026-08-08:
-    // - https://featherless.ai/docs/api-overview-and-common-options documents the fixed
-    //   OpenAI-compatible base URL, Bearer keys, and Chat Completions.
-    // - https://featherless.ai/docs/api-reference-models documents authenticated plan filtering,
-    //   chat capability filtering, popularity sorting, pagination, and per-row tool metadata.
-    // - https://featherless.ai/legal/terms-of-service identifies Featherless as a Delaware LLC,
-    //   covers developers building on its APIs, and reserves arbitrary applications for Scale
-    //   plans. Maintainer: @olddonkey; no affiliation with Featherless.
-    id: "featherless",
-    label: "Featherless AI",
-    baseUrl: "https://api.featherless.ai/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://featherless.ai/account/api-keys",
-    liveModels: true,
-    preserveCustomDestination: true,
-    // /v1/models is documented as callable authenticated or unauthenticated, so a 2xx catalog
-    // response cannot prove the supplied Bearer key is valid.
-    apiKeyValidation: "unknown",
-    // Featherless documents tool calling, but not a provider-wide parallel tool-call contract.
-    parallelToolCalls: false,
-    // Reasoning controls use model-specific chat_template_kwargs, not OpenAI reasoning_effort.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      query: {
-        available_on_current_plan: "true",
-        capabilities: "chat",
-        page: "1",
-        per_page: "100",
-        sort: "-popularity",
-      },
-      maxResponseBytes: 128 * 1024,
-      maxModels: 100,
-      filter: {
-        // Treat server-side filters as a size optimization, not an authority boundary. A row must
-        // independently prove plan availability, no separate Hugging Face gate, and tool support.
-        allOf: [
-          { path: ["available_on_current_plan"], equalsAny: [true] },
-          { path: ["is_gated"], equalsAny: [false] },
-          { path: ["features", "tool_use"], equalsAny: [true] },
-        ],
-      },
-    },
-    note: "Authenticated first page of popular chat models only; live discovery admits at most 100 plan-available, ungated rows whose metadata explicitly reports tool use.",
-  },
-  {
-    // Primary sources checked 2026-08-08:
-    // - https://novita.ai/docs/api-reference/model-apis-llm-create-chat-completion and
-    //   https://novita.ai/docs/api-reference/model-apis-llm-list-models document the fixed
-    //   OpenAI-compatible Chat Completions and model-list endpoints.
-    // - https://novita.ai/docs/api-reference/basic-authentication documents Bearer API keys.
-    // - https://novita.ai/legal/terms-of-service (updated 2026-08-05) expressly covers AI
-    //   inference APIs, third-party Model Providers, and customer Input/Output processing.
-    // - https://huggingface.co/docs/inference-providers/main/providers/novita lists Novita as an
-    //   Inference Providers partner for chat/VLM traffic, independently supporting routing use.
-    // - https://tsdr.uspto.gov/statusview/sn99255805 is the official use-in-commerce record
-    //   connecting the NOVITA AI mark to Hivemind Labs, Inc., a Delaware corporation. The mark
-    //   application is now abandoned; it is cited only as the public operator-identity record.
-    // Maintainer: @olddonkey; no affiliation with Novita AI or Hivemind Labs, Inc.
-    id: "novita",
-    label: "Novita AI",
-    baseUrl: "https://api.novita.ai/openai/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://novita.ai/settings/key-management",
-    liveModels: true,
-    preserveCustomDestination: true,
-    // The live catalog is public even though the reference shows an Authorization header, so a
-    // successful model fetch cannot prove that a supplied key is valid.
-    apiKeyValidation: "unknown",
-    // The request reference documents tools but not a provider-wide parallel-tool contract.
-    parallelToolCalls: false,
-    // Novita exposes model-specific thinking flags, not an OpenAI reasoning_effort contract.
-    reasoningEfforts: [],
-    modelDiscovery: {
-      path: "models",
-      maxResponseBytes: 512 * 1024,
-      maxModels: 256,
-      filter: {
-        // Require both Novita's chat classification and the exact configured wire endpoint.
-        allOf: [
-          { path: ["model_type"], equalsAny: ["chat"] },
-          { path: ["endpoints"], containsAny: ["chat/completions"] },
-        ],
-      },
-    },
-    note: "Public live catalog filtered to rows that explicitly report chat type and Chat Completions support; key validity remains unknown until an authenticated inference request.",
-  },
-  // FREEZE 2026-07-10: exact serverless ids remain auth-gated/unverified. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
-  { id: "together", label: "Together", baseUrl: "https://api.together.xyz/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://api.together.xyz/settings/api-keys" },
-  { id: "fireworks", label: "Fireworks", baseUrl: "https://api.fireworks.ai/inference/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://fireworks.ai/account/api-keys" },
-  {
-    id: "firepass", label: "Fire Pass (Fireworks Kimi)", baseUrl: "https://api.fireworks.ai/inference/v1", adapter: "openai-chat", authKind: "key",
-    dashboardUrl: "https://fireworks.ai/account/api-keys",
-    note: "Model data frozen pending Tier-2 entitlement proof",
-  },
-  {
-    id: "moonshot", label: "Moonshot (Kimi API)", baseUrl: "https://api.moonshot.ai/v1", adapter: "openai-chat", authKind: "key",
-    dashboardUrl: "https://platform.moonshot.ai/console/api-keys", defaultModel: "kimi-k2.7-code", jawcodeBundle: "moonshot",
-    models: KIMI_API_MODELS,
-    modelContextWindows: KIMI_API_MODEL_CONTEXT_WINDOWS,
-    modelInputModalities: KIMI_API_MODEL_INPUT_MODALITIES,
-    noReasoningModels: KIMI_API_NO_REASONING_MODELS,
-    modelReasoningEfforts: KIMI_API_REASONING_EFFORTS,
-    noTemperatureModels: KIMI_API_MODELS,
-    noTopPModels: KIMI_API_MODELS,
-    noPenaltyModels: KIMI_API_MODELS,
-    autoToolChoiceOnlyModels: ["kimi-k2.7-code", "kimi-k2.7-code-highspeed"],
-    preserveReasoningContentModels: KIMI_API_MODELS,
-  },
-  { id: "huggingface", label: "Hugging Face", baseUrl: "https://router.huggingface.co/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://huggingface.co/settings/tokens" },
-  // 260715 NIM hardening (issue #126, devlog/_plan/260715_issue126_nim_kimi):
+          // llama-3.3-70b was deprecated by Cerebras on 2026-02-16. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
+                              // FREEZE 2026-07-10: exact serverless ids remain auth-gated/unverified. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
+            // 260715 NIM hardening (issue #126, devlog/_plan/260715_issue126_nim_kimi):
   // - NIM kimi rejects `parallel_tool_calls: true` with 400 "This model only supports single
   //   tool-calls at once!" (openclaw#37048). NVIDIA's own function-calling docs default the
   //   Boolean to false, so provider-wide `false` is the documented-safe wire value.
@@ -1893,84 +1127,18 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
   //   family is live-discovered with no capability metadata, so Codex would otherwise send
   //   reasoning_effort=medium. Exact-id lists per modelInList semantics; gpt-oss on NIM keeps
   //   its working reasoning_effort. Future kimi ids must be appended individually.
-  {
-    id: "nvidia", label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://build.nvidia.com",
-    // Free pricing, but an API key is still required (free key from build.nvidia.com).
-    freeTier: true,
-    parallelToolCalls: false,
-    // 260804 issue #956: NIM exposes no input modalities, so vision capability is
-    // classified here. Both lists are verified per-model; unlisted ids stay unclassified
-    // by design (see the comment on NVIDIA_NIM_VISION_MODELS).
-    noVisionModels: NVIDIA_NIM_NO_VISION_MODELS,
-    modelInputModalities: NVIDIA_NIM_VISION_INPUT_MODALITIES,
-    noReasoningModels: NVIDIA_NIM_KIMI_MODELS,
-    modelReasoningEfforts: Object.fromEntries(NVIDIA_NIM_KIMI_MODELS.map(id => [id, []])),
-    preserveReasoningContentModels: NVIDIA_NIM_KIMI_THINKING_MODELS,
-    note: "Free tier on NVIDIA NIM — API key still required (get a free key at build.nvidia.com).",
-  },
-  { id: "venice", label: "Venice", baseUrl: "https://api.venice.ai/api/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://venice.ai/settings/api" },
-  // 260710 GLM-5.2 context and path-specific ids: Tier-2 evidence in
+      // 260710 GLM-5.2 context and path-specific ids: Tier-2 evidence in
   // devlog/_plan/260710_provider_hardening/002_research_cn.md.
-  {
-    id: "zai", label: "Z.AI — GLM Coding Plan", baseUrl: "https://api.z.ai/api/coding/paas/v4", adapter: "openai-chat", authKind: "key",
-    dashboardUrl: "https://z.ai/manage-apikey/apikey-list", defaultModel: "glm-5.2",
-    note: "GLM-5.2 coding subscription",
-    models: ["glm-5.2", "glm-5.2[1m]", "glm-5.1", "glm-5", "glm-4.6"],
-    modelContextWindows: { "glm-5.2": 1_000_000, "glm-5.2[1m]": 1_000_000 },
-    // Z.AI's OpenAI path returns 400 code 1211 for bracketed model ids.
-    modelSuffixBracketStrip: true,
-    noVisionModels: ZAI_GLM_52_MODELS,
-    modelReasoningEfforts: Object.fromEntries(ZAI_GLM_52_MODELS.map(id => [id, ZAI_GLM_52_REASONING_EFFORTS])),
-    modelSupportsReasoningSummaries: Object.fromEntries(ZAI_GLM_52_MODELS.map(id => [id, true])),
-    preserveReasoningContentModels: ZAI_GLM_52_MODELS,
-  },
-  // Zhipu's domestic BigModel platform: OpenAI-compatible pay-as-you-go on open.bigmodel.cn — a
+    // Zhipu's domestic BigModel platform: OpenAI-compatible pay-as-you-go on open.bigmodel.cn — a
   // different host and billing product from the `zai` coding-plan subscription above.
   // The id is deliberately NOT `glm` or `glm-cn`: both are already bound in FREE_PROVIDER_DIRECTORY
   // (to api.z.ai and to the BigModel *coding* path), and routedProviderConfig() canonicalizes a
   // saved provider onto the registry baseUrl — reusing either id would silently retarget an
   // existing config's endpoint and send its API key to another host.
-  // Evidence: docs.bigmodel.cn/api-reference (OpenAI-compatible chat completions),
+  // Evidence: docs.bigmodel.cn/api-reference,
   // docs.bigmodel.cn/cn/guide/models/text/glm-4.6 (thinking: {type: enabled|disabled}).
   // Originally proposed in #536 by @Lucinegogo.
-  {
-    id: "zhipu-bigmodel",
-    label: "Zhipu AI — BigModel",
-    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://bigmodel.cn/console/usercenter/apikeys",
-    defaultModel: "glm-4.6",
-    models: ZHIPU_BIGMODEL_MODELS,
-    // The GLM families here are the same ones the `zai` metadata bundle already describes, so the
-    // bundle owns context windows and modalities for the whole list instead of a hand-copied table.
-    jawcodeBundle: "zai",
-    // Declared explicitly for the default model so its window survives a bundle-lookup miss:
-    // without it, catalog normalization falls back to a generic 128k and compacts ~76,800 early.
-    modelContextWindows: { "glm-4.6": 204_800 },
-    modelInputModalities: ZHIPU_BIGMODEL_INPUT_MODALITIES,
-    // GLM exposes a binary thinking knob, not an effort ladder: the adapter emits
-    // `thinking: {type}` for these ids and would otherwise send a rejected reasoning_effort.
-    thinkingToggleModels: ZHIPU_BIGMODEL_THINKING_TOGGLE_MODELS,
-    modelReasoningEfforts: Object.fromEntries(
-      ZHIPU_BIGMODEL_THINKING_TOGGLE_MODELS.map(id => [id, THINKING_TOGGLE_EFFORTS]),
-    ),
-    modelReasoningEffortMap: Object.fromEntries(
-      ZHIPU_BIGMODEL_THINKING_TOGGLE_MODELS.map(id => [id, THINKING_TOGGLE_MAP]),
-    ),
-    modelSupportsReasoningSummaries: Object.fromEntries(
-      ZHIPU_BIGMODEL_THINKING_TOGGLE_MODELS.map(id => [id, true]),
-    ),
-    preserveReasoningContentModels: ZHIPU_BIGMODEL_THINKING_TOGGLE_MODELS,
-    // GLM thinking is a binary toggle (low maps to disabled), so a legitimate
-    // tool round can carry no reasoning at all; never fabricate a placeholder
-    // for it, only replay real recorded text (P2 on #1205).
-    requiresReasoningPlaceholderModels: [],
-    // No liveModels: GET /api/paas/v4/models has not been observed to answer on this host, and a
-    // false live claim yields an empty picker at runtime. Flip it on once someone verifies it.
-    note: "Domestic BigModel pay-as-you-go endpoint (open.bigmodel.cn)",
-  },
-  // BigModel's Coding Plan is a SEPARATE endpoint from the pay-as-you-go row above, and that is
+    // BigModel's Coding Plan is a SEPARATE endpoint from the pay-as-you-go row above, and that is
   // the whole reason this one exists. #1100 was reported against
   // `https://open.bigmodel.cn/api/coding/paas/v4`; the row above covers only `/api/paas/v4`, so
   // destination enrichment matched nothing, `modelSupportsReasoningSummaries` stayed unset, and
@@ -1986,125 +1154,13 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
   //
   // Models follow Z.AI's coding-plan list rather than the pay-as-you-go one. This endpoint is
   // the subscription product, and the reporter's `glm-5.2` is only on that side.
-  {
-    id: "zhipu-bigmodel-coding",
-    label: "Zhipu AI — BigModel Coding Plan",
-    baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://bigmodel.cn/console/usercenter/apikeys",
-    defaultModel: "glm-5.2",
-    models: ["glm-5.2", "glm-5.2[1m]", "glm-5.1", "glm-5", "glm-4.6"],
-    jawcodeBundle: "zai",
-    modelContextWindows: { "glm-5.2": 1_000_000, "glm-5.2[1m]": 1_000_000 },
-    modelSuffixBracketStrip: true,
-    noVisionModels: ZAI_GLM_52_MODELS,
-    modelReasoningEfforts: Object.fromEntries(ZAI_GLM_52_MODELS.map(id => [id, ZAI_GLM_52_REASONING_EFFORTS])),
-    modelSupportsReasoningSummaries: Object.fromEntries(ZAI_GLM_52_MODELS.map(id => [id, true])),
-    preserveReasoningContentModels: ZAI_GLM_52_MODELS,
-    // No liveModels: the same reasoning as the pay-as-you-go row — an unverified live claim
-    // yields an empty picker at runtime.
-    note: "Domestic BigModel Coding Plan endpoint (open.bigmodel.cn)",
-  },
-  { id: "nanogpt", label: "NanoGPT", baseUrl: "https://nano-gpt.com/api/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://nano-gpt.com/api" },
-  { id: "synthetic", label: "Synthetic", baseUrl: "https://api.synthetic.new/openai/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://synthetic.new" },
-  // SiliconFlow publishes an OpenAI-compatible chat endpoint and a dynamic model catalog. Do not
+        // SiliconFlow publishes an OpenAI-compatible chat endpoint and a dynamic model catalog. Do not
   // freeze reasoning controls here: enable_thinking/thinking_budget support and limits vary by
   // model, so live metadata or an explicit user override must own those capabilities.
-  // Evidence: https://docs.siliconflow.cn/en/api-reference/chat-completions/chat-completions
-  {
-    id: "siliconflow",
-    label: "SiliconFlow",
-    baseUrl: "https://api.siliconflow.cn/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://cloud.siliconflow.cn/account/ak",
-    liveModels: true,
-    note: "OpenAI-compatible live model catalog; reasoning controls vary by model.",
-  },
-  // Qwen Cloud: token plan is the preset default; GUI offers pay-as-you-go + custom via baseUrlChoices.
+  // Evidence: https://docs.siliconflow.cn/en/api-reference
+    // Qwen Cloud: token plan is the preset default; GUI offers pay-as-you-go + custom via baseUrlChoices.
   // Formerly `qwen-portal` / portal.qwen.ai — that host is outdated.
-  {
-    id: "qwen-cloud",
-    label: "Qwen Cloud",
-    baseUrl: QWEN_CLOUD_TOKEN_PLAN_BASE_URL,
-    adapter: "openai-chat",
-    authKind: "key",
-    allowBaseUrlOverride: true,
-    baseUrlChoices: QWEN_CLOUD_BASE_URL_CHOICES,
-    dashboardUrl: "https://docs.qwencloud.com",
-    note: "Pick token plan, pay as you go, or a custom compatible-mode base URL",
-  },
-  {
-    id: "tencent-coding-plan",
-    label: "Tencent Cloud Coding Plan",
-    baseUrl: "https://api.lkeap.cloud.tencent.com/coding/v3",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://console.cloud.tencent.com/tokenhub/codingplan",
-    defaultModel: "tc-code-latest",
-    models: TENCENT_CODING_PLAN_MODELS,
-    liveModels: true,
-    modelInputModalities: Object.fromEntries(TENCENT_CODING_PLAN_MODELS.map(id => [id, ["text"]])),
-    noVisionModels: TENCENT_CODING_PLAN_MODELS,
-    note: "Coding tools only. Tencent forbids general API automation, custom backends, and non-interactive batch use.",
-  },
-  {
-    id: "volcengine",
-    label: "Volcengine Ark",
-    baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
-    adapter: "openai-chat",
-    authKind: "key",
-    preserveCustomDestination: true,
-    dashboardUrl: "https://console.volcengine.com/ark/region:ark+cn-beijing/apikey",
-    defaultModel: "doubao-seed-2-1-pro-260628",
-    models: VOLCENGINE_ARK_MODELS,
-    liveModels: false,
-    modelReasoningEfforts: Object.fromEntries(
-      VOLCENGINE_DOUBAO_THINKING_MODELS.map(id => [id, THINKING_TOGGLE_EFFORTS]),
-    ),
-    modelReasoningEffortMap: Object.fromEntries(
-      VOLCENGINE_DOUBAO_THINKING_MODELS.map(id => [id, THINKING_TOGGLE_MAP]),
-    ),
-    thinkingToggleModels: VOLCENGINE_DOUBAO_THINKING_MODELS,
-    preserveReasoningContentModels: [
-      "deepseek-v4-pro-260425",
-      "deepseek-v4-flash-260425",
-      "glm-5-2-260617",
-      "glm-4-7-251222",
-    ],
-    noVisionModels: [
-      "deepseek-v4-pro-260425",
-      "deepseek-v4-flash-260425",
-      "deepseek-v3-2-251201",
-      "glm-5-2-260617",
-      "glm-4-7-251222",
-    ],
-    note: "Pay-as-you-go Ark API with a curated text/agent catalog. Calls on this endpoint do not consume Coding Plan or Agent Plan quota.",
-  },
-  {
-    id: "volcengine-coding-plan",
-    label: "Volcengine Ark Coding Plan",
-    baseUrl: "https://ark.cn-beijing.volces.com/api/coding/v3",
-    adapter: "openai-chat",
-    authKind: "key",
-    preserveCustomDestination: true,
-    dashboardUrl: "https://console.volcengine.com/ark/region:ark+cn-beijing/overview",
-    defaultModel: "ark-code-latest",
-    models: VOLCENGINE_CODING_PLAN_MODELS,
-    liveModels: false,
-    modelInputModalities: VOLCENGINE_PLAN_INPUT_MODALITIES,
-    noVisionModels: VOLCENGINE_PLAN_TEXT_ONLY_MODELS,
-    modelReasoningEfforts: Object.fromEntries(
-      DEEPSEEK_THINKING_MODELS.map(id => [id, deepseekThinkingEffortsFor(id)]),
-    ),
-    modelReasoningEffortMap: Object.fromEntries(
-      DEEPSEEK_THINKING_MODELS.map(id => [id, deepseekReasoningMapFor(id)]),
-    ),
-    preserveReasoningContentModels: DEEPSEEK_THINKING_MODELS,
-    note: "Coding tools only. Volcengine restricts Coding Plan quota to supported AI coding tools and warns that using this key for general API calls may suspend the subscription or ban the account. Use the plan key issued by the Ark console.",
-  },
-  {
+          {
     id: "volcengine-agent-plan",
     label: "Volcengine Ark Agent Plan",
     baseUrl: "https://ark.cn-beijing.volces.com/api/plan/v3",
@@ -2123,322 +1179,30 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     note: "Coding tools only. Agent Plan is a subscription endpoint over the native Responses API with a static fallback catalog; Ark plan quota is intended for supported AI coding and agent tools, so avoid using this key as a general-purpose API key.",
   },
   // 2026-07-10: docs unverified; model data frozen. Evidence: devlog/_plan/260710_provider_hardening/002_research_cn.md.
-  { id: "qianfan", label: "Qianfan (Baidu)", baseUrl: "https://qianfan.baidubce.com/v2", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://console.bce.baidu.com/iam/#/iam/apikey/list" },
-  // 2026-07-10: docs unverified; model data frozen. Evidence: devlog/_plan/260710_provider_hardening/002_research_cn.md.
-  { id: "alibaba", label: "Alibaba Coding Plan", baseUrl: ALIBABA_CODING_INTL_BASE_URL, adapter: "openai-chat", authKind: "key", allowBaseUrlOverride: true, baseUrlChoices: ALIBABA_CODING_BASE_URL_CHOICES, dashboardUrl: "https://dashscope.console.aliyun.com/apiKey" },
-  {
-    id: "alibaba-token-plan",
-    label: "Alibaba Token Plan (Beijing)",
-    baseUrl: "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://bailian.console.aliyun.com/cn-beijing?tab=plan",
-    defaultModel: "qwen3.8-max",
-    models: ALIBABA_TOKEN_PLAN_MODELS,
-    liveModels: false,
-    note: "Token Plan Personal Edition · China (Beijing)",
-    modelInputModalities: ALIBABA_TOKEN_PLAN_INPUT_MODALITIES,
-    modelContextWindows: {
-      "qwen3.8-max": 983_616, "qwen3.7-max": 1_000_000, "qwen3.7-plus": 1_000_000,
-      "qwen3.6-flash": 1_000_000, "glm-5.2": 1_000_000, "deepseek-v4-pro": 1_000_000,
-    },
-    modelReasoningEfforts: {
-      ...Object.fromEntries(ALIBABA_TOKEN_PLAN_QWEN_MODELS.map(id => [id, THINKING_BUDGET_EFFORTS])),
-      "qwen3.8-max": QWEN38_REASONING_EFFORTS,
-      "glm-5.2": ZAI_GLM_52_REASONING_EFFORTS,
-      "deepseek-v4-pro": deepseekThinkingEffortsFor("deepseek-v4-pro"),
-    },
-    modelDefaultReasoningEfforts: { "qwen3.8-max": "xhigh" },
-    modelReasoningEffortMap: { "deepseek-v4-pro": deepseekReasoningMapFor("deepseek-v4-pro") },
-    directReasoningEffortModels: ["qwen3.8-max"],
-    thinkingBudgetModels: ALIBABA_TOKEN_PLAN_QWEN_MODELS.filter(id => id !== "qwen3.8-max"),
-    preserveReasoningContentModels: ["glm-5.2", "deepseek-v4-pro", "qwen3.8-max", "qwen3.7-max", "qwen3.7-plus", "qwen3.6-flash"],
-    noVisionModels: ["glm-5.2", "deepseek-v4-pro"],
-  },
-  {
-    id: "alibaba-token-plan-intl",
-    label: "Alibaba Token Plan (International)",
-    baseUrl: ALIBABA_INTL_TOKEN_PLAN_BASE_URL,
-    adapter: "openai-chat",
-    authKind: "key",
-    allowBaseUrlOverride: true,
-    baseUrlChoices: ALIBABA_INTL_BASE_URL_CHOICES,
-    dashboardUrl: "https://modelstudio.console.alibabacloud.com/?tab=api#/api",
-    defaultModel: "qwen3.7-max",
-    models: ALIBABA_INTL_TOKEN_PLAN_MODELS,
-    liveModels: false,
-   note: "Token Plan Team Edition · Singapore (ap-southeast-1)",
-    metadataModelIdNormalize: "case-insensitive",
-   modelInputModalities: ALIBABA_INTL_TOKEN_PLAN_INPUT_MODALITIES,
-    modelContextWindows: {
-      "qwen3.8-max": 983_616,
-      "qwen3.7-max": 1_000_000, "qwen3.7-plus": 1_000_000, "qwen3.6-plus": 1_000_000, "qwen3.6-flash": 1_000_000,
-      "deepseek-v4-pro": 1_000_000, "deepseek-v4-flash": 1_000_000, "deepseek-v3.2": 131_072,
-      "kimi-k2.7-code": 262_144, "kimi-k2.6": 262_144, "kimi-k2.5": 262_144,
-      "glm-5.2": 1_000_000, "glm-5.1": 1_000_000, "glm-5": 1_000_000,
-      "MiniMax-M2.5": 204_800,
-    },
-    modelReasoningEfforts: {
-      ...Object.fromEntries(ALIBABA_INTL_TOKEN_PLAN_QWEN_MODELS.map(id => [id, THINKING_BUDGET_EFFORTS])),
-      "qwen3.8-max": QWEN38_REASONING_EFFORTS,
-      "glm-5.2": ZAI_GLM_52_REASONING_EFFORTS,
-      "deepseek-v4-pro": deepseekThinkingEffortsFor("deepseek-v4-pro"),
-      "deepseek-v4-flash": deepseekThinkingEffortsFor("deepseek-v4-flash"),
-    },
-    modelReasoningEffortMap: {
-      "deepseek-v4-pro": deepseekReasoningMapFor("deepseek-v4-pro"),
-      "deepseek-v4-flash": deepseekReasoningMapFor("deepseek-v4-flash"),
-    },
-    directReasoningEffortModels: ["qwen3.8-max"],
-    thinkingBudgetModels: ALIBABA_INTL_TOKEN_PLAN_QWEN_MODELS.filter(id => id !== "qwen3.8-max"),
-    preserveReasoningContentModels: ["glm-5.2", "deepseek-v4-pro", "deepseek-v4-flash", "qwen3.8-max", "qwen3.7-max", "qwen3.7-plus", "qwen3.6-plus", "qwen3.6-flash"],
-    noVisionModels: ["deepseek-v4-pro", "deepseek-v4-flash", "deepseek-v3.2", "glm-5.2", "glm-5.1", "glm-5", "MiniMax-M2.5"],
-    noReasoningModels: ["kimi-k2.7-code", "kimi-k2.6", "kimi-k2.5", "deepseek-v3.2", "glm-5.1", "glm-5", "MiniMax-M2.5"],
-    modelDefaultReasoningEfforts: { "qwen3.8-max": "xhigh" },
-  },
-  // NEEDS_HUMAN 2026-07-10: kept for config compatibility, but this is a dashboard URL,
+    // 2026-07-10: docs unverified; model data frozen. Evidence: devlog/_plan/260710_provider_hardening/002_research_cn.md.
+        // NEEDS_HUMAN 2026-07-10: kept for config compatibility, but this is a dashboard URL,
   // no /models endpoint is documented, and tools are silently ignored upstream per docs.parallel.ai.
   // Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
-  { id: "parallel", label: "Parallel", baseUrl: "https://platform.parallel.ai", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://platform.parallel.ai" },
-  // ZenMux native ids are vendor-namespaced (`<vendor>/<model>`), verified live against
+    // ZenMux native ids are vendor-namespaced (`<vendor>/<model>`), verified live against
   // https://zenmux.ai/api/v1/models on 2026-07-18. The static seed doubles as the
   // cold-cache decode source for the Codex slug codec (src/providers/slug-codec.ts);
   // live discovery still owns the full catalog.
-  {
-    id: "zenmux", label: "ZenMux", baseUrl: "https://zenmux.ai/api/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://zenmux.ai",
-    models: ["moonshotai/kimi-k3-free", "moonshotai/kimi-k3"],
-  },
-  {
-    id: "litellm", label: "LiteLLM (self-hosted)", baseUrl: "http://localhost:4000/v1", adapter: "openai-chat", authKind: "key",
-    dashboardUrl: "https://docs.litellm.ai/docs/proxy/quick_start",
-    allowPrivateNetworkByDefault: true,
-    allowBaseUrlOverride: true,
-    // A self-hosted proxy may legitimately run without a master key.
-    keyOptional: true,
-  },
-  {
-    id: "ollama-cloud",
-    label: "Ollama Cloud",
-    baseUrl: "https://ollama.com/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://ollama.com/settings/keys",
-    // Live IDs verified 2026-07-10; qwen3-coder:480b retires 2026-07-15.
-    models: ["glm-5.2", "deepseek-v4-pro", "qwen3-coder:480b", "gpt-oss:120b", "kimi-k2.6", "minimax-m3", "qwen3.5:397b", "gemma4:31b"],
-    defaultModel: "glm-5.2",
-    noVisionModels: [
-      "glm-5.2", "glm-5.1", "glm-5", "glm-4.7",
-      "minimax-m2.7", "minimax-m2.5", "minimax-m2.1",
-      "nemotron-3-ultra", "nemotron-3-super",
-      "deepseek-v4-pro", "deepseek-v4-flash",
-      "gpt-oss", "qwen3-coder:480b",
-    ],
-  },
-  // FREEZE 2026-07-10: codestral-latest is unconfirmed behind auth. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
-  { id: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://console.mistral.ai/api-keys", defaultModel: "codestral-latest" },
-  {
-    id: "minimax", label: "MiniMax — Coding Plan", baseUrl: "https://api.minimax.io/v1", adapter: "openai-chat", authKind: "key",
-    dashboardUrl: "https://platform.minimax.io", defaultModel: "MiniMax-M3", models: MINIMAX_MODELS,
-    modelContextWindows: MINIMAX_MODEL_CONTEXT_WINDOWS,
-    modelReasoningEfforts: { "MiniMax-M3": MINIMAX_M3_REASONING_EFFORTS },
-    modelDefaultReasoningEfforts: { "MiniMax-M3": "medium" },
-    modelReasoningEffortMap: { "MiniMax-M3": MINIMAX_M3_REASONING_EFFORT_MAP },
-    preserveReasoningContentModels: MINIMAX_MODELS,
-    // MiniMax-M3 low effort maps to thinking disabled, so a legitimate tool
-    // round can carry no reasoning at all; only replay real recorded text,
-    // never a fabricated placeholder (chatgpt-codex-connector P2 on #1205).
-    requiresReasoningPlaceholderModels: [],
-    reasoningSplitModels: MINIMAX_MODELS,
-    thinkingToggleModels: ["MiniMax-M3"],
-    jawcodeBundle: "minimax", metadataModelIdNormalize: "case-insensitive", note: "Subscription Key or API Key",
-  },
-  {
-    id: "minimax-cn", label: "MiniMax — Coding Plan (CN)", baseUrl: "https://api.minimaxi.com/v1", adapter: "openai-chat", authKind: "key",
-    dashboardUrl: "https://platform.minimaxi.com", defaultModel: "MiniMax-M3", models: MINIMAX_MODELS,
-    modelContextWindows: MINIMAX_MODEL_CONTEXT_WINDOWS,
-    modelReasoningEfforts: { "MiniMax-M3": MINIMAX_M3_REASONING_EFFORTS },
-    modelDefaultReasoningEfforts: { "MiniMax-M3": "medium" },
-    modelReasoningEffortMap: { "MiniMax-M3": MINIMAX_M3_REASONING_EFFORT_MAP },
-    preserveReasoningContentModels: MINIMAX_MODELS,
-    requiresReasoningPlaceholderModels: [],
-    reasoningSplitModels: MINIMAX_MODELS,
-    thinkingToggleModels: ["MiniMax-M3"],
-    jawcodeBundle: "minimax", metadataModelIdNormalize: "case-insensitive", note: "中国区 Subscription Key",
-  },
-  {
-    id: "kimi-code", label: "Kimi (coding)", baseUrl: "https://api.kimi.com/coding/v1", adapter: "openai-chat", authKind: "key",
-    dashboardUrl: "https://platform.moonshot.cn/console/api-keys", defaultModel: "kimi-k2.7-code",
-    modelSuffixBracketStrip: true,
-    // API-key form of the same Kimi Code Plan transport; keep cache affinity identical to OAuth.
-    promptCacheKey: true,
-    models: KIMI_CODING_MODELS,
-    modelContextWindows: KIMI_CODING_MODEL_CONTEXT_WINDOWS,
-    modelInputModalities: KIMI_CODING_MODEL_INPUT_MODALITIES,
-    noReasoningModels: KIMI_CODING_NO_REASONING_MODELS,
-    modelReasoningEfforts: KIMI_CODING_REASONING_EFFORTS,
-    modelDefaultReasoningEfforts: KIMI_CODING_DEFAULT_REASONING_EFFORTS,
-    modelReasoningEffortMap: KIMI_CODING_REASONING_EFFORT_MAPS,
-    noTemperatureModels: KIMI_LOCKED_PARAMETER_MODELS,
-    noTopPModels: KIMI_LOCKED_PARAMETER_MODELS,
-    noPenaltyModels: KIMI_LOCKED_PARAMETER_MODELS,
-    autoToolChoiceOnlyModels: KIMI_AUTO_TOOL_CHOICE_ONLY_MODELS,
-    preserveReasoningContentModels: KIMI_THINKING_MODELS,
-  },
-  {
-    id: "opencode-zen", label: "opencode zen", baseUrl: "https://opencode.ai/zen/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://opencode.ai/auth",
-    // Same opencode.ai/zen/v1 gateway as `opencode-free` (keyed tier): DeepSeek thinking mode
-    // requires the assistant's original reasoning_content to be replayed on tool-call
-    // continuations, or the gateway answers HTTP 400 (issues #950/#994). Mirror the DeepSeek
-    // reasoning + thinking metadata so `opencode-zen/deepseek-v4-flash-free` — and the other
-    // Zen DeepSeek thinking models — never serialize a bare tool-call turn.
-    note: "Keyed OpenCode Zen gateway. Free models on this tier are often short-window rate-limited at roughly 15-20 requests/minute (community-measured; OpenCode does not publish RPM). Zen may return generic 429s without Retry-After / X-RateLimit headers; when Retry-After is omitted, opencodex adds a synthetic backoff hint (upstream Retry-After still wins). Distinct from the keyless opencode-free desktop quota (~200 Big Pickle/free-model requests per 5 hours). Docs: https://opencode.ai/docs/zen/. Free-model prompts may be retained for training — do not send confidential material.",
-    modelReasoningEfforts: Object.fromEntries(
-      [...DEEPSEEK_THINKING_MODELS, ...OPENCODE_FREE_DEEPSEEK_MODELS].map(id => [id, deepseekThinkingEffortsFor(id)]),
-    ),
-    modelReasoningEffortMap: Object.fromEntries(
-      [...DEEPSEEK_THINKING_MODELS, ...OPENCODE_FREE_DEEPSEEK_MODELS].map(id => [id, deepseekReasoningMapFor(id)]),
-    ),
-    preserveReasoningContentModels: [...DEEPSEEK_THINKING_MODELS, ...OPENCODE_FREE_DEEPSEEK_MODELS],
-    noVisionModels: [...OPENCODE_ZEN_TEXT_ONLY_MODELS, ...DEEPSEEK_THINKING_MODELS],
-  },
-  { id: "vercel-ai-gateway", label: "Vercel AI Gateway", baseUrl: "https://ai-gateway.vercel.sh/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://vercel.com/dashboard" },
-  {
-    id: "opencode-free",
-    label: "OpenCode Free",
-    adapter: "openai-chat",
-    baseUrl: "https://opencode.ai/zen/v1",
-    authKind: "key",
-    keyOptional: true,
-    featured: true,
-    liveModels: true,
-    note: "No key needed — public desktop tier. OpenCode currently advertises about 200 Big Pickle/free-model requests per 5 hours. The same Zen gateway can also short-window rate-limit free models at roughly 15-20 requests/minute, and may return generic 429s without Retry-After (opencodex synthesizes backoff only when that header is omitted). Free models are discovered live from Zen. Data use: per OpenCode's Zen docs (https://opencode.ai/docs/zen/), prompts sent to free models may be retained and used for training/improvement — do not send confidential material through this provider.",
-    dashboardUrl: "https://opencode.ai",
-    staticHeaders: {
-      "x-opencode-client": "desktop",
-    },
-    modelReasoningEfforts: Object.fromEntries(OPENCODE_FREE_DEEPSEEK_MODELS.map(id => [id, deepseekThinkingEffortsFor(id)])),
-    modelReasoningEffortMap: Object.fromEntries(OPENCODE_FREE_DEEPSEEK_MODELS.map(id => [id, deepseekReasoningMapFor(id)])),
-    preserveReasoningContentModels: OPENCODE_FREE_DEEPSEEK_MODELS,
-    // Same Zen roster behind the same base URL, so it carries the same measured
-    // text-only list rather than only its DeepSeek member (#1043).
-    noVisionModels: OPENCODE_ZEN_TEXT_ONLY_MODELS,
-  },
-  { id: "xiaomi", label: "Xiaomi MiMo", baseUrl: "https://api.xiaomimimo.com/anthropic", adapter: "anthropic", authKind: "key", dashboardUrl: "https://xiaomimimo.com", defaultModel: "mimo-v2.5-pro" },
+        // FREEZE 2026-07-10: codestral-latest is unconfirmed behind auth. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
+                { id: "xiaomi", label: "Xiaomi MiMo", baseUrl: "https://api.xiaomimimo.com/anthropic", adapter: "anthropic", authKind: "key", dashboardUrl: "https://xiaomimimo.com", defaultModel: "mimo-v2.5-pro" },
   // Xiaomi's public OpenAI-compatible endpoint is a distinct transport from both the Anthropic
   // preset above and the paid token-plan host below. Keep a separate fixed-destination contract
   // so existing custom providers are never retargeted while the official route receives the
   // strict reasoning ladder its validator enforces (#1483).
-  {
-    id: "xiaomi-mimo",
-    label: "Xiaomi MiMo (OpenAI Chat)",
-    baseUrl: "https://api.xiaomimimo.com/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://platform.xiaomimimo.com/console/balance",
-    defaultModel: "mimo-v2.5",
-    models: ["mimo-v2.5"],
-    reasoningEfforts: ["low", "medium", "high"],
-    reasoningEffortMap: { xhigh: "high", max: "high", ultra: "high" },
-    preserveCustomDestination: true,
-    note: "Official Xiaomi MiMo OpenAI-compatible Chat endpoint. The upstream validator accepts reasoning_effort none/low/medium/high; higher Codex tiers are clamped to high.",
-  },
-  { id: "kilo", label: "Kilo", baseUrl: "https://api.kilo.ai/api/gateway", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://kilo.ai" },
-  {
-    id: "mimo-free",
-    label: "MiMo Free",
-    adapter: "mimo-free",
-    baseUrl: "https://api.xiaomimimo.com/api/free-ai/openai/chat",
-    authKind: "key",
-    keyOptional: true,
-    featured: true,
-    liveModels: true,
-    dashboardUrl: "https://xiaomimimo.com",
-    defaultModel: "mimo-auto",
-    models: ["mimo-auto"],
-    note: "No key needed — uses Xiaomi MiMo's free public tier (limited-time offer). A JWT is bootstrapped automatically with an anonymous random client id stored locally. The endpoint contract mirrors the official MiMoCode client and is not publicly documented — Xiaomi may change or restrict it at any time. Prompts may be processed/retained by Xiaomi; do not send confidential material.",
-  },
-  // Xiaomi MiMo paid token plan. Separate host and wire from both `xiaomi` (Anthropic) and
+        // Xiaomi MiMo paid token plan. Separate host and wire from both `xiaomi` (Anthropic) and
   // `mimo-free` (free tier, bespoke adapter), so it needs its own entry rather than a variant.
   //
-  // Pinned to openai-chat deliberately (#1158). The endpoint answers the Responses wire for
-  // plain turns, which is why users configuring it by hand pick `openai-responses` — MiMo
-  // documents Responses support. But its gateway rejects `type: "custom"` tools with
-  // `400 responses_feature_not_supported`, and `apply_patch` is a custom tool, so every agentic
-  // turn fails while chat turns succeed. The Chat path lowers custom tools to `{input: string}`
-  // functions and restores them as `custom_tool_call`, so the capability survives intact.
-  // Stripping the tools instead would stop the 400 and disable the agent loop.
-  {
-    id: "mimo",
-    label: "Xiaomi MiMo (token plan)",
-    baseUrl: "https://token-plan-cn.xiaomimimo.com/v1",
-    adapter: "openai-chat",
-    authKind: "key",
-    dashboardUrl: "https://xiaomimimo.com",
-    defaultModel: "mimo-v2.5-pro",
-    models: ["mimo-v2.5-pro", "mimo-v2.5"],
-    // The gateway validates the ladder strictly and rejects anything above `high`.
-    reasoningEfforts: ["low", "medium", "high"],
-    reasoningEffortMap: { xhigh: "high", max: "high", ultra: "high" },
-    // A user may already have hand-rolled a provider under this id against a different host;
-    // without this, routedProviderConfig() would canonicalize their base URL onto ours and send
-    // their key somewhere they did not choose.
-    preserveCustomDestination: true,
-    note: "Xiaomi MiMo paid token plan. Pinned to the Chat wire: the Responses endpoint rejects freeform (custom) tools such as apply_patch with 400 responses_feature_not_supported, so agentic turns fail there while plain turns succeed. Reasoning tiers above high are clamped.",
-  },
-  { id: "cloudflare-ai-gateway", label: "Cloudflare AI Gateway", baseUrl: "https://gateway.ai.cloudflare.com/v1/{account-id}/{gateway}/anthropic", adapter: "anthropic", authKind: "key", dashboardUrl: "https://dash.cloudflare.com/?to=/:account/ai/ai-gateway" },
-  {
-    // Cloudflare Workers AI: OpenAI-compatible endpoint. The base URL contains {account_id}
-    // which must be resolved by the user at setup time. Model IDs use the @cf/ prefix.
-    // Live-verified 2026-07-21 against https://developers.cloudflare.com/workers-ai/models/
-    id: "cloudflare-workers-ai", label: "Cloudflare Workers AI",
-    baseUrl: "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-    adapter: "openai-chat", authKind: "key", freeTier: true,
-    dashboardUrl: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
-    defaultModel: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    models: [
-      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-      "@cf/qwen/qwq-32b",
-      "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
-      "@cf/moonshotai/kimi-k2.7-code",
-      "@cf/zai-org/glm-5.2",
-      "@cf/mistralai/mistral-small-3.1-24b-instruct",
-    ],
-    note: "Workers AI · Free tier included · Account ID required in base URL",
-  },
-  // FREEZE 2026-07-10: /models was auth-gated under key login. OAuth device-flow + copilot_internal
+  // Historical MiMo transport notes retained for model metadata only.
+    { id: "cloudflare-ai-gateway", label: "Cloudflare AI Gateway", baseUrl: "https://gateway.ai.cloudflare.com/v1/{account-id}/{gateway}/anthropic", adapter: "anthropic", authKind: "key", dashboardUrl: "https://dash.cloudflare.com/?to=/:account/ai/ai-gateway" },
+    // FREEZE 2026-07-10: /models was auth-gated under key login. OAuth device-flow + copilot_internal
   // exchange (issue #151) unlocks live discovery; static seed is a cold-start fallback only.
-  {
-    id: "github-copilot",
-    label: "GitHub Copilot",
-    baseUrl: "https://api.githubcopilot.com",
-    adapter: "openai-chat",
-    authKind: "oauth",
-    allowKeyAuthOverride: true,
-    featured: false,
-    dashboardUrl: "https://github.com/settings/copilot",
-    liveModels: true,
-    models: ["gpt-4o", "gpt-4.1", "gpt-4.1-mini", "claude-sonnet-4", "gemini-2.5-pro", "gpt-5-mini", "gpt-5.3-codex", "gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra"],
-    defaultModel: "gpt-4o",
-    // Copilot fronts a mixed-wire catalog: these models reject /chat/completions for
-    // real Codex-agent traffic (function tools + reasoning), so every inbound wire
-    // rides Responses. Evidence: issue #748 field runs, pi.dev/models/github-copilot/*
-    // wire declarations, BerriAI/litellm#23332 (gpt-5.4), JetBrains LLM-29711
-    // (gpt-5.6-sol). gpt-5.4-nano is deliberately absent — it has no field report; a
-    // user can opt it in with an explicit modelAdapters entry, which always wins.
-    modelWireDefaults: {
-      "gpt-5.3-codex": "openai-responses",
-      "gpt-5.4": "openai-responses",
-      "gpt-5.4-mini": "openai-responses",
-      "gpt-5.5": "openai-responses",
-      "gpt-5.6-luna": "openai-responses",
-      "gpt-5.6-sol": "openai-responses",
-      "gpt-5.6-terra": "openai-responses",
-    },
-    note: "Experimental unofficial Copilot bridge. Logs in via GitHub device flow using the public VS Code OAuth client id, then exchanges for a short-lived Copilot API token (copilot_internal). Requires an active Copilot subscription. GitHub may tighten or revoke this path; do not send confidential material you would not paste into Copilot Chat.",
-  },
-  // FREEZE 2026-07-10: no public OpenAI-compatible endpoint is documented. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
-  { id: "gitlab-duo", label: "GitLab Duo", baseUrl: "https://cloud.gitlab.com/ai/v1/proxy/openai/v1", adapter: "openai-chat", authKind: "key", dashboardUrl: "https://gitlab.com/-/user_settings/personal_access_tokens" },
-];
+    // FREEZE 2026-07-10: no public OpenAI-compatible endpoint is documented. Evidence: devlog/_plan/260710_provider_hardening/003_research_aggregators.md.
+  ];
+
 
 export function getProviderRegistryEntry(id: string): ProviderRegistryEntry | undefined {
   return PROVIDER_REGISTRY.find(entry => entry.id === id);

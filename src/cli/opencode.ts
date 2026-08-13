@@ -187,8 +187,7 @@ export function opencodeModelKey(provider: string, id: string): string {
 }
 
 /**
- * Native OpenAI slugs advertised to opencode. Omitted in Codex Direct mode because native
- * chat-completions require the caller's real ChatGPT OAuth bearer, not proxy admission.
+ * Native OpenAI slugs advertised to opencode.
  */
 export function opencodeLaunchNativeSlugs(config: OcxConfig): string[] {
   if (providerCodexAccountMode("openai", config.providers?.openai) === "direct") return [];

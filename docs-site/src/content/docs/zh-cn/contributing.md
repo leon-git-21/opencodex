@@ -102,19 +102,6 @@ bun run release:watch               # 观察最新的 Release workflow run
 
 所有 provider picker 与 seed 都来自 canonical registry（`src/providers/registry.ts`）：
 
-```ts
-{
-  id: "my-provider",
-  label: "My Provider",
-  baseUrl: "https://api.example.com/v1",
-  adapter: "openai-chat",
-  authKind: "key",
-  dashboardUrl: "https://example.com/keys",
-  models: ["model-a", "model-b"],
-  defaultModel: "model-a",
-  noVisionModels: ["model-a"],   // text-only models → vision sidecar describes images
-},
-```
 
 `src/providers/derive.ts` 会把该条目提供给 `ocx init`、`ocx provider`、仪表盘 preset、API-key
 登录和 OAuth config seed。`enrichProviderFromCatalog()` 会把模型 metadata 与 capability 分类复制到
@@ -123,12 +110,6 @@ bun run release:watch               # 观察最新的 Release workflow run
 
 ## 添加 adapter
 
-在 `src/adapters/` 中实现 `ProviderAdapter`（参见
-[Adapters](/zh-cn/reference/adapters/)），在 `src/server/adapter-resolve.ts` 注册其名称，
-并把输出桥接成内部 `AdapterEvent`。图像处理请复用 `image.ts`；普通 streaming/tool call 以
-`openai-chat.ts` 为参考。只有 adapter 自己负责 transport retry 时才使用 `fetchResponse`；Cursor
-这类真正的双向 transport 应使用 `runTurn`。在 `tests/` 中添加聚焦测试；如果 factory 属于 public
-package API，还要从 `src/index.ts` export。
 
 ## 在声称完成前先验证
 

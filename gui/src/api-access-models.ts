@@ -8,13 +8,13 @@ export interface ExternalModelRow {
 }
 
 /** The inbound wires a client can speak to this proxy. */
-export type GatewayInboundProtocol = "responses" | "chat" | "messages";
+export type GatewayInboundProtocol = "responses" | "messages";
 
 /** Inbound gateway protocols — not inferred from provider type. */
 export function gatewayInboundProtocols(claudeCodeEnabled: boolean): GatewayInboundProtocol[] {
   return claudeCodeEnabled
-    ? ["responses", "chat", "messages"]
-    : ["responses", "chat"];
+    ? ["responses", "messages"]
+    : ["responses"];
 }
 
 /**

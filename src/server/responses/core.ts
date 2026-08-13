@@ -1862,7 +1862,7 @@ async function handleResponsesInner(
     : config.activeCodexAccountId ?? null;
 
   // OAuth providers: swap in a fresh access token (auto-refreshed) as the Bearer key, so the
-  // existing openai-chat / anthropic adapters authenticate with no change.
+  // Existing provider adapters authenticate with no change.
   const isOAuth401ReplayProvider = (route.providerName === "xai" || route.providerName === "github-copilot" || route.providerName === "kiro")
     && route.provider.authMode === "oauth";
   let sentOAuthSnapshot: OAuthAccessSnapshot | undefined;

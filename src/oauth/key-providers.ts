@@ -5,8 +5,7 @@ import { resolveProviderModelDiscoveryUrl } from "../providers/model-discovery";
 /**
  * API-key "login" providers: not OAuth — the flow opens the provider's dashboard so the user can
  * create/copy a key, then validates + stores it as the provider's `apiKey` (authMode "key").
- * Most use the OpenAI-compatible chat API (`openai-chat` adapter, `Authorization: Bearer <key>`); a
- * few expose only an Anthropic-compatible endpoint and set `adapter: "anthropic"` (default
+ * Providers use native Responses or Anthropic-compatible endpoints (default
  * `x-api-key`, optional bearer via `apiKeyTransport`).
  */
 export interface KeyLoginProvider extends DerivedKeyLoginProvider {}

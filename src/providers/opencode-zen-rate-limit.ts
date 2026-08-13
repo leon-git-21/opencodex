@@ -36,7 +36,7 @@ export function isOpenCodeZenRateLimitProvider(opts: {
   if (!baseUrl) return false;
   const entry = registryEntryForProviderDestination({
     baseUrl,
-    adapter: opts.adapter?.trim() || "openai-chat",
+    adapter: opts.adapter?.trim() || "openai-responses",
     authMode: "key",
   });
   return entry !== undefined && OPENCODE_ZEN_PROVIDER_IDS.has(entry.id);

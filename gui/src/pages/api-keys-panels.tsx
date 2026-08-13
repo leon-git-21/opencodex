@@ -315,14 +315,6 @@ export function ApiKeysUsagePanel({
   const { t } = useI18n();
   const sampleInput = JSON.stringify(t("api.usageSampleInput"));
 
-  const chatExample = `curl ${endpoints.chatCompletions} \\
-  -H "x-opencodex-api-key: ocx_YOUR_KEY_HERE" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "gpt-5.4",
-    "messages": [{"role": "user", "content": ${sampleInput}}]
-  }'`;
-
   const responsesExample = `curl ${endpoints.responses} \\
   -H "x-opencodex-api-key: ocx_YOUR_KEY_HERE" \\
   -H "Content-Type: application/json" \\
@@ -347,11 +339,6 @@ export function ApiKeysUsagePanel({
     <section className="panel api-panel awi-usage-panel">
       <h3 className="panel-title">{t("api.workspace.usageExamples")}</h3>
       <div className="awi-usage-panel-body">
-        <div className="awi-usage-example">
-          <h4 className="awi-usage-example-title">{t("api.usageChatTitle")}</h4>
-          <CopyableExample text={chatExample} />
-        </div>
-
         <div className="awi-usage-example">
           <h4 className="awi-usage-example-title">{t("api.usageResponsesTitle")}</h4>
           <CopyableExample text={responsesExample} />

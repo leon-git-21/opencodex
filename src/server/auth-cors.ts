@@ -21,7 +21,6 @@ import { redactSecretString } from "../lib/redact";
 import { effectiveGoogleMode, getProviderRegistryEntry, providerCodexAccountMode, providerMatchesRegistryTransport, registryEntryForProviderDestination } from "../providers/registry";
 import { providerConfigSeed } from "../providers/derive";
 import type { OcxConfig, OcxProviderConfig } from "../types";
-import { openRouterRoutingConfigError } from "../providers/openrouter-routing";
 import { googleVertexLocationConfigError } from "../providers/google-vertex-location";
 
 let _corsOrigin = "http://localhost:10100";
@@ -329,18 +328,13 @@ export interface ApiAuthMatrixRow {
 }
 
 /**
- * Which headers each data-plane endpoint actually accepts, shipped to the GUI so
- * it stops describing the rule from memory. The dashboard has been telling users
- * that Chat Completions takes `Authorization: Bearer`, which this file has never
- * allowed — that route uses the dedicated-header-only wrapper because
- * `Authorization` there may belong to Codex Direct passthrough.
+ * Which headers each data-plane endpoint actually accepts, shipped to the GUI.
  *
  * It lives next to the wrappers it describes, and a test drives real requests
  * against every cell rather than reading the table back to itself.
  */
 export const AUTH_MATRIX: readonly ApiAuthMatrixRow[] = [
   { endpoint: "/v1/responses", bearer: "rejected", dedicated: "required", xApiKey: "rejected" },
-  { endpoint: "/v1/chat/completions", bearer: "rejected", dedicated: "required", xApiKey: "rejected" },
   { endpoint: "/v1/messages", bearer: "accepted", dedicated: "accepted", xApiKey: "accepted" },
   { endpoint: "/v1/models", bearer: "accepted", dedicated: "accepted", xApiKey: "accepted" },
 ];
@@ -515,11 +509,9 @@ export function providerManagementConfigError(name: unknown, provider: unknown):
     "noStructuredOutputModels",
   );
   if (structuredOutputOptOutError) return `provider ${name} ${structuredOutputOptOutError}`;
-  const openRouterError = openRouterRoutingConfigError(typed);
-  if (openRouterError) return `provider ${name} ${openRouterError}`;
   if (typed.authMode === "local") {
     // "local" bypasses key-requirement enforcement (api-keys/key-failover treat non-oauth/
-    // forward as key auth; openai-chat skips credential checks for local). Only providers
+    // forward as key auth). Only providers
     // whose registry entry is genuinely local (Ollama/vLLM/LM Studio) may claim it.
     const entry = getProviderRegistryEntry(name);
     if (entry && entry.authKind !== "local") {
@@ -585,8 +577,6 @@ export function safeConfigDTO(config: OcxConfig): unknown {
       "modelContextWindows",
       "defaultMaxOutputTokens",
       "modelMaxOutputTokens",
-      "openRouterRouting",
-      "modelOpenRouterRouting",
       "reasoningEfforts",
       "modelReasoningEfforts",
       "reasoningWireFormat",
@@ -597,8 +587,6 @@ export function safeConfigDTO(config: OcxConfig): unknown {
       "noPenaltyModels",
       "noStructuredOutputModels",
       "autoToolChoiceOnlyModels",
-      "preserveReasoningContentModels",
-      "requiresReasoningPlaceholderModels",
       "escapeBuiltinToolNames",
     ] as const) {
       copyIfDefined(dto, provider, key);

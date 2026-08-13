@@ -3,7 +3,6 @@ title: プロキシ API 形式
 description: 応答、チャット完了、人為的メッセージ、モデル カタログ、WebSocket、リアルタイム、および圧縮サーフェスのワイヤ レベルのリファレンス。
 ---
 
-opencodex は、複数のクライアント方言で 1 つのローカル プロキシを表示します。 Codex クライアントは Responses API を話すことができ、OpenAI 互換アプリは Chat Completions を話すことができ、Claude Code は Anthropic Messages を話すことができます。すべての上流プロバイダーがあらゆる形式を実装する必要はありません。
 
 通常の変換パスは次のとおりです。
 
@@ -19,7 +18,6 @@ provider events → internal adapter events → client dialect
 |クライアントサーフェス |エンドポイント |非ストリームの結果が成功 |成功したストリームまたはソケットの結果 |
 | --- | --- | --- | --- |
 | OpenAI の応答 | `POST /v1/responses` |応答 JSON |応答 SSE、または WebSocket 上の応答 JSON テキスト フレーム |
-| OpenAI チャットの完了 | `POST /v1/chat/completions` | JSON | `chat.completion` `chat.completion.chunk` SSE で終わる `[DONE]` |
 |人間的なメッセージ | `POST /v1/messages` |人類 `message` JSON |人間的メッセージ SSE |
 |人間トークン数 | `POST /v1/messages/count_tokens` | `{ "input_tokens": number }` |該当なし |
 |モデルの発見 | `GET /v1/models` | 3 つのカタログ契約のうちの 1 つ |該当なし |
@@ -107,14 +105,6 @@ provider events → internal adapter events → client dialect
 WebSocket が無効になっている場合、アップグレード試行ではコード `upgrade_required` の HTTP 426 を受信します。 Codex は、そのハンドシェイクの結果を、セッションの HTTP にフォールバックする信号として扱います。失敗したモデルターンではありません。
 :::
 
-## `POST /v1/chat/completions`
-
-このエンドポイントは、必須の `model` および空ではない `messages` 配列を含む OpenAI 互換の Chat Completions リクエストを受け入れます。システム、ユーザー、アシスタント、ツールのメッセージを内部の応答アイテムに変換します。機能ツール、ツールの選択、画像、推論負荷、およびサポートされている応答形式を翻訳します。通常の応答ルーティング パイプラインを実行します。次に、結果を変換して戻します。
-
-非ストリーミング出力には `object: "chat.completion"` があります。ストリーミング出力では、`object: "chat.completion.chunk"` の SSE オブジェクト、選択デルタ、`finish_reason`、および `data: [DONE]` の端末選択を使用します。ツール呼び出しと使用情報は、ソース イベントが伝達する場所に変換されて戻されます。
-
-内部実行パスは応答ベースであるため、プロバイダー アダプターはより狭い機能セットを課すことができます。たとえば、選択したアダプタで表現できないリクエスト機能は、その意味を黙って変更するのではなく、エラーとして返されます。
-
 ## `POST /v1/messages` および `count_tokens`
 
 これらのエンドポイントは、Claude Code および互換性のあるクライアントによって使用される Anthropic Messages 言語を話します。ほとんどのリクエストはレスポンスに変換され、通常どおりルーティングされてから、Anthropic JSON または Anthropic SSE に変換されます。
@@ -189,7 +179,6 @@ admission secret も削除され、別の実際の Anthropic 認証情報は維�
 | --- | --- | --- | --- |
 | `/v1/responses` HTTP と WebSocket |必須 |代理入場を拒否されました |拒否されました |
 | `/v1/responses/compact` |必須 |代理入場を拒否されました |拒否されました |
-| `/v1/chat/completions` |必須 |代理入場を拒否されました |拒否されました |
 | `/v1/messages` および `/v1/messages/count_tokens` |承認済み |承認済み |承認済み |
 | `/v1/models` |承認済み |承認済み |承認済み |
 | `/v1/live`、`/v1/realtime/calls`、および側波帯結合 |承認済み |承認済み |承認済み |

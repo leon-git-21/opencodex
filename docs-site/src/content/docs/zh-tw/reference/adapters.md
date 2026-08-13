@@ -22,21 +22,6 @@ interface ProviderAdapter {
 無法表示成一次 HTTP fetch 加一條回應流的 transport。隨後
 [`bridge.ts`](/zh-tw/reference/architecture/#橋接器) 把 event 轉成 Responses SSE。
 
-## `openai-chat`
-
-**目標：** OpenAI **Chat Completions**（`POST {baseUrl}/chat/completions`）以及所有相容 provider，
-包括 xAI、Kimi、DeepSeek、GLM、Groq、OpenRouter、Ollama（本機與雲端）等。
-**認證：** `key`（Bearer）。
-
-- 把內部訊息轉換成 OpenAI role；工具對映為 `{type:"function", function:{…}}` 和
-  `tool_choice`（`auto`/`none`/`required` 或具名函式）。
-- **重寫 Codex 的 GPT-5 身份提示詞**，改成與模型無關的介紹，避免路由模型自稱 OpenAI。
-- 精確層級不可用時，**把 `reasoning_effort` 限制到模型公佈的子集**。除非 provider 顯式設定
-  alias，`xhigh` 與 `max` 保持為不同標籤。對於 `provider.noReasoningModels` 中的 id，則**完全
-  省略**該引數。
-- 流式輸出 `delta.content`（文字）、`delta.reasoning_content`（thinking）和
-  `delta.tool_calls[]`，並收集 `usage`。
-
 ## `openai-responses`
 
 **目標：** OpenAI **Responses API**。**`passthrough: true`** —— 轉發原始請求 body，並把回應

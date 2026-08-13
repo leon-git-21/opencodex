@@ -53,9 +53,7 @@ export interface RequestLogContext {
   apiKeyId?: string;
   /** Which kind of admission opened this request. Carries no secret. */
   admissionKind?: "configured" | "environment" | "loopback";
-  /** Which inbound wire was used. Orthogonal to `surface`, which names the client
-   *  product: widening that enum would merge Responses and Chat Completions,
-   *  since both leave it undefined. */
+  /** Which inbound wire was used. Orthogonal to `surface`, which names the client product. */
   inboundProtocol?: "responses" | "chat" | "messages";
   /** Stable non-PII Codex Pool account identity for durable usage attribution. */
   accountLogLabel?: string;
@@ -124,9 +122,7 @@ export interface RequestLogEntry {
   apiKeyId?: string;
   /** Which kind of admission opened this request. Carries no secret. */
   admissionKind?: "configured" | "environment" | "loopback";
-  /** Which inbound wire was used. Orthogonal to `surface`, which names the client
-   *  product: widening that enum would merge Responses and Chat Completions,
-   *  since both leave it undefined. */
+  /** Which inbound wire was used. Orthogonal to `surface`, which names the client product. */
   inboundProtocol?: "responses" | "chat" | "messages";
   accountLogLabel?: string;
   /** Best-effort chat/session correlation for Logs grouping (#330). */

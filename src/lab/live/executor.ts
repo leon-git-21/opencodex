@@ -140,7 +140,6 @@ function classifyWithFailureRules(rules: FailureRule[], signal: string): { class
 }
 
 function pathForProtocol(protocol: string): string {
-  if (protocol === "openai-chat") return "/chat/completions";
   if (protocol === "anthropic-messages") return "/messages";
   return "/responses";
 }
@@ -148,53 +147,6 @@ function pathForProtocol(protocol: string): string {
 /** Upstream HTTP path for a trusted live-route request (CL-03 / CL-08 production dispatch). */
 export function liveUpstreamRequestPath(protocol: string): string {
   return pathForProtocol(protocol);
-}
-
-function chatObservation(body: string, status: number): NormalizedObservation {
-  const observation = emptyObservation();
-  const output: unknown[] = [];
-  let text = "";
-  let terminal = false;
-  const trimmed = body.trimStart();
-  if (trimmed.startsWith("data:")) {
-    const toolParts = new Map<number, { id: string; name: string; arguments: string }>();
-    for (const frame of body.split(/\r?\n\r?\n/)) {
-      const line = frame.split(/\r?\n/).find((row) => row.startsWith("data:"));
-      if (!line) continue;
-      const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") { if (payload === "[DONE]") terminal = true; continue; }
-      let json: any;
-      try { json = JSON.parse(payload); } catch { continue; }
-      for (const choice of Array.isArray(json.choices) ? json.choices : []) {
-        if (typeof choice?.delta?.content === "string") text += choice.delta.content;
-        if (choice?.finish_reason != null) terminal = true;
-        for (const call of Array.isArray(choice?.delta?.tool_calls) ? choice.delta.tool_calls : []) {
-          const idx = Number.isInteger(call?.index) ? call.index : toolParts.size;
-          const prior = toolParts.get(idx) ?? { id: "", name: "", arguments: "" };
-          if (typeof call?.id === "string") prior.id = call.id;
-          if (typeof call?.function?.name === "string") prior.name = call.function.name;
-          if (typeof call?.function?.arguments === "string") prior.arguments += call.function.arguments;
-          toolParts.set(idx, prior);
-        }
-      }
-    }
-    for (const row of [...toolParts.entries()].sort((a, b) => a[0] - b[0]).map(([, value]) => value)) {
-      output.push({ type: "function_call", call_id: row.id, name: row.name, arguments: row.arguments });
-    }
-  } else {
-    const json = JSON.parse(body) as any;
-    const choice = Array.isArray(json.choices) ? json.choices[0] : undefined;
-    if (typeof choice?.message?.content === "string") text = choice.message.content;
-    terminal = choice?.finish_reason != null;
-    for (const call of Array.isArray(choice?.message?.tool_calls) ? choice.message.tool_calls : []) {
-      output.push({ type: "function_call", call_id: call.id, name: call.function?.name, arguments: call.function?.arguments });
-    }
-  }
-  if (text) output.unshift({ type: "message", content: [{ type: "output_text", text }] });
-  const json = { status: terminal ? "completed" : "incomplete", output };
-  const events: NormalizedEvent[] = terminal ? [{ event: "response.completed", data: { response: json }, ordinal: 0 }] : [];
-  finalizeObservation(observation, events, json, status);
-  return observation;
 }
 
 function responsesObservation(body: string, status: number): NormalizedObservation {
@@ -215,7 +167,7 @@ function responsesObservation(body: string, status: number): NormalizedObservati
 }
 
 function normalizeTransportObservation(route: LabRouteContext, response: { status: number; body: string }): NormalizedObservation {
-  const observation = route.upstreamProtocol === "openai-chat" ? chatObservation(response.body, response.status) : responsesObservation(response.body, response.status);
+  const observation = responsesObservation(response.body, response.status);
   if (route.surface.startsWith("anthropic-") && observation.client.response.terminal === "completed") {
     setClientResponse(observation, { terminal: "message_stop" });
   }

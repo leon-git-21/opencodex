@@ -180,7 +180,6 @@ Drive the current behavior red before changing production code:
 
 Add or extend focused tests proving:
 
-1. A Codex `exec` custom-tool declaration reaches a routed chat adapter as one
    ordinary function tool with a required string input.
 2. A streamed provider function call reconstructs one completed
    `custom_tool_call` with exact input.

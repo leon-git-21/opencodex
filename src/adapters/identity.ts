@@ -45,8 +45,7 @@ export function neutralizeIdentity(systemText: string): string {
 
 function safeRoutedModelIdentity(modelName: string): string | null {
   // Callers pass the model id after adapter-specific wire normalization. Brackets remain valid for
-  // providers that intentionally send a suffix such as `[1m]`; the OpenAI-chat adapter strips that
-  // suffix before calling us only when modelSuffixBracketStrip is enabled.
+  // providers that intentionally send a suffix such as `[1m]`.
   const trimmed = modelName.trim();
   if (trimmed.length === 0 || trimmed.length > 128) return null;
   const allowedPunctuation = "._/@:+-[]~";

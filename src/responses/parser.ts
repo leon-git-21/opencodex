@@ -157,7 +157,7 @@ function buildTools(tools: unknown[] | undefined): OcxTool[] | undefined {
       pushFn(t);
     } else if (t.type === "namespace" && Array.isArray(t.tools)) {
       // MCP tools arrive grouped under a namespace tool; flatten the inner function tools so
-      // chat-completions models receive them (round-trip restores the namespace in the bridge).
+      // single-name function transports receive them (the bridge restores the namespace).
       const ns = typeof t.name === "string" ? t.name : undefined;
       for (const inner of t.tools as unknown[]) {
         if (isObj(inner) && inner.type === "function" && typeof inner.name === "string") pushFn(inner, ns);
@@ -245,7 +245,7 @@ function toolOutputContainsEncryptedContent(output: string | unknown[] | undefin
 }
 
 /**
- * codex-rs ImageDetail allows "original", but chat-completions providers only accept
+ * codex-rs ImageDetail allows "original", but some providers only accept
  * auto|low|high on image_url.detail — degrade "original" to "high" (the codex default).
  */
 function normalizeImageDetail(detail: string): string {
@@ -688,7 +688,7 @@ export function parseRequest(body: unknown): OcxParsedRequest {
     ...loadedToolSpecs,
   ]);
   // Capture structured-output mode (Responses `text.format`): the format object rides
-  // options.textFormat for adapters whose wire has an equivalent (openai-chat response_format),
+  // options.textFormat for adapters whose wire has an equivalent,
   // while the `_structuredOutput` flag keeps the web-search sidecar rendering its tool_result
   // as JSON rather than prose that could corrupt the model's schema-constrained answer.
   const textFormat = parseTextFormat(data.text);

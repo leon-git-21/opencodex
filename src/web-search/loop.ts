@@ -145,7 +145,7 @@ async function* replay(events: AdapterEvent[]): AsyncGenerator<AdapterEvent> {
  *
  * Raw reasoning (`reasoning_raw_delta`, what OpenAI-compatible providers emit instead of signed
  * thinking) accumulates into a SEPARATE UNSIGNED part. It must never join a signed block: the
- * anthropic serializer skips signature-less parts, while openai-chat serializes their text as
+ * the Anthropic serializer skips signature-less parts, while other serializers may expose text as
  * `reasoning_content` — which DeepSeek V4 thinking mode requires back alongside the replayed
  * tool_calls, and whose absence ended the turn as a provider 400 (issue #688).
  *

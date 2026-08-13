@@ -115,17 +115,6 @@ OpenAI 실행 경로, Dashboard, 관리 API는 `gpt-5.4-mini`를 폴백으로 �
 
 텍스트 전용 모델은 프로바이더별로 표시합니다.
 
-```json
-{
-  "providers": {
-    "ollama-cloud": {
-      "adapter": "openai-chat",
-      "baseUrl": "https://ollama.com/v1",
-      "noVisionModels": ["glm-5.2", "gpt-oss", "qwen3-coder", "deepseek-v4-pro"]
-    }
-  }
-}
-```
 
 ## 대시보드 설정과 끄기
 

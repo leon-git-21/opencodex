@@ -79,17 +79,15 @@ async function testModel(argv: string[], deps: RuntimeApiDeps): Promise<void> {
   const args = [...argv];
   const model = args.shift();
   const wantsJson = takeFlag(args, "--json");
-  const protocol = takeOption(args, "--protocol") ?? "chat";
+  const protocol = takeOption(args, "--protocol") ?? "responses";
   if (!model) throw new CliUsageError("model is required", USAGE);
-  if (!(["chat", "responses", "messages"] as const).includes(protocol as "chat" | "responses" | "messages")) {
-    throw new CliUsageError("--protocol must be chat, responses, or messages", USAGE);
+  if (!(["responses", "messages"] as const).includes(protocol as "responses" | "messages")) {
+    throw new CliUsageError("--protocol must be responses or messages", USAGE);
   }
   rejectArgs(args, USAGE);
   const request = protocol === "responses"
     ? { path: "/v1/responses", body: { model, input: "Reply with OK.", max_output_tokens: 16 } }
-    : protocol === "messages"
-      ? { path: "/v1/messages", body: { model, messages: [{ role: "user", content: "Reply with OK." }], max_tokens: 16 } }
-      : { path: "/v1/chat/completions", body: { model, messages: [{ role: "user", content: "Reply with OK." }], max_tokens: 16, stream: false } };
+    : { path: "/v1/messages", body: { model, messages: [{ role: "user", content: "Reply with OK." }], max_tokens: 16 } };
   const result = await runtimeRequest(request.path, { method: "POST", body: JSON.stringify(request.body) }, deps);
   printData(result, wantsJson, [`${model}: ${protocol} request succeeded.`]);
 }

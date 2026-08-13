@@ -159,7 +159,7 @@ export async function runInit(): Promise<void> {
         process.exit(1);
       }
       const baseUrl = await prompt.ask("Base URL (e.g. http://localhost:11434/v1): ");
-      const adapter = await prompt.ask("Adapter [openai-chat]: ") || "openai-chat";
+      const adapter = await prompt.ask("Adapter [openai-responses]: ") || "openai-responses";
       const apiKey = await prompt.ask("API key (optional): ");
       const defaultModel = await prompt.ask("Default model: ");
       providerConfig = {

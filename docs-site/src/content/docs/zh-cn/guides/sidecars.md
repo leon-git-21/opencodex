@@ -104,17 +104,6 @@ Dashboard 和管理 API 都使用 `gpt-5.4-mini` 作为回退。启动时仍会�
 
 纯文本模型按 provider 标记：
 
-```json
-{
-  "providers": {
-    "ollama-cloud": {
-      "adapter": "openai-chat",
-      "baseUrl": "https://ollama.com/v1",
-      "noVisionModels": ["glm-5.2", "gpt-oss", "qwen3-coder", "deepseek-v4-pro"]
-    }
-  }
-}
-```
 
 ## 仪表盘设置与禁用
 

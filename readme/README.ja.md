@@ -199,7 +199,6 @@ opencodex は 2 つの動作を分離して保持します:
 
 ## 主な機能
 
-- **任意の LLM を Codex で。** 5 つのプロトコルアダプターが Anthropic Messages、Google Gemini、Azure、OpenAI Responses パススルー、そしてすべての OpenAI 互換 Chat Completions エンドポイントをカバーします — つまり組み込みで **40 以上のプロバイダー**です。
 - **Claude Code でも任意の LLM を。** 同じデーモンが Anthropic Messages API(`/v1/messages` + `count_tokens`)を提供します: `ocx claude` が Claude Code を完全に接続された状態で起動し、ルーティングモデルがゲートウェイモデルディスカバリでネイティブ `/model` ピッカーに表示されます(`claude-ocx-<provider>--<model>` エイリアス、Claude Code 2.1.129+)。スロットとモデルマッピングはダッシュボードの Claude ページで設定します。
 - **ChatGPT アカウントを安全にプール。** 既存の Codex スレッドは一つのアカウントに維持しつつ、新規セッションはクォータ更新と非 PII リクエトラベルと共にプールから使用量の少ないアカウントを自動選択できます。
 - **一度ログインすれば API キーは省略可。** xAI、Anthropic、Kimi は OAuth をサポートするので既存アカウントで認証でき、トークンは自動更新されます。または `codex login` を転送、API キーを貼り付け、`${ENV_VAR}` 参照を使えます — 自由に選べます。
@@ -221,13 +220,8 @@ opencodex は 2 つの動作を分離して保持します:
 | OpenAI(API キー) | `openai-responses` | key |
 | Umans AI Coding Plan | `anthropic` | key |
 | Anthropic Claude | `anthropic` | oauth / key |
-| xAI Grok | `openai-chat` | oauth / key |
-| Kimi (Moonshot) | `openai-chat` | oauth / key |
 | Google Gemini | `google` | key |
 | Azure OpenAI | `azure-openai` | key |
-| Ollama Cloud + 17 プロバイダーカタログ | `openai-chat` | key |
-| Ollama / vLLM / LM Studio(ローカル) | `openai-chat` | key(通常は空欄) |
-| 任意の OpenAI 互換エンドポイント | `openai-chat` | key |
 
 このほか DeepSeek、Groq、OpenRouter、Together、Fireworks、Cerebras、Mistral、Hugging Face、NVIDIA NIM、MiniMax、Qwen Cloud、Tencent Cloud Coding Plan、SiliconFlow などがあります。完全な一覧は `ocx init` または[プロバイダードキュメント](https://opencodex.me/ja/reference/configuration/)で確認してください。
 
@@ -315,7 +309,6 @@ opencodex は `config.json.invalid-<timestamp>` にバックアップし、警�
       "defaultModel": "claude-sonnet-4-6"
     },
     "ollama-cloud": {
-      "adapter": "openai-chat",
       "baseUrl": "https://ollama.com/v1",
       "apiKey": "${OLLAMA_API_KEY}",
       "defaultModel": "glm-5.2"
@@ -332,7 +325,6 @@ Sol/Terra/Luna のフォールバックメタデータは OpenAI API キーと O
 コンテキストウィンドウを使用し、upstream preview アクセスをバイパスしません。全フィールドは設定リファレンスを
 参照してください。
 
-> **Z.AI 経由の GLM-5.2 1M コンテキスト:** `openai-chat` アダプターでは `glm-5.2` と `glm-5.2[1m]` が両方とも
 > 動作します — opencodex がリクエスト前に末尾の `[1m]` 接尾辞を削除するためです(OpenAI 互換エンドポイントは
 > 大括弧 ID を拒否、Z.AI 400 code 1211)。`[1m]` 接尾辞は Claude-Code / Anthropic エンドポイントの慣習で、
 > ネイティブに使うには `anthropic` アダプターを Z.AI コーディングベース(`https://api.z.ai/api/coding/paas/v4`)に
@@ -346,14 +338,12 @@ Sol/Terra/Luna のフォールバックメタデータは OpenAI API キーと O
   "defaultProvider": "ollama",
   "providers": {
     "ollama": {
-      "adapter": "openai-chat",
       "baseUrl": "http://localhost:11434/v1",
       "authMode": "key",
       "apiKey": "",
       "defaultModel": "llama3"
     },
     "vllm": {
-      "adapter": "openai-chat",
       "baseUrl": "http://localhost:8000/v1",
       "authMode": "key",
       "apiKey": "",

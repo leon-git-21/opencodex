@@ -438,7 +438,7 @@ Subcommands:
 Examples:
   ocx provider list
   ocx provider add anthropic --api-key sk-ant-...
-  ocx provider add my-ollama --adapter openai-chat --base-url http://localhost:11434/v1
+  ocx provider add my-responses-provider --adapter openai-responses --base-url https://example.com/v1
   ocx provider show anthropic --json
   ocx provider set-default anthropic
   ocx provider remove my-ollama`;

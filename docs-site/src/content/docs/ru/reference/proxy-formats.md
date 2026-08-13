@@ -1,10 +1,8 @@
 ---
 title: Форматы API прокси
-description: Справочник протокольного уровня для Responses, Chat Completions, Anthropic Messages, каталога моделей, WebSocket, Realtime и компактизации.
 ---
 
 opencodex предоставляет один локальный прокси сразу в нескольких клиентских диалектах. Клиент
-Codex может говорить на Responses API, OpenAI-совместимое приложение — на Chat Completions, а
 Claude Code — на Anthropic Messages, при этом от каждого upstream-провайдера не требуется
 реализовывать все эти форматы.
 
@@ -26,7 +24,6 @@ control и safety ответа всё равно происходят на гр�
 | Клиентская поверхность | Endpoint | Успешный non-stream результат | Успешный результат потока или сокета |
 | --- | --- | --- | --- |
 | OpenAI Responses | `POST /v1/responses` | Responses JSON | Responses SSE или текстовые Responses JSON frame'ы по WebSocket |
-| OpenAI Chat Completions | `POST /v1/chat/completions` | `chat.completion` JSON | `chat.completion.chunk` SSE, заканчивающийся `[DONE]` |
 | Anthropic Messages | `POST /v1/messages` | Anthropic `message` JSON | Anthropic Messages SSE |
 | Подсчёт токенов Anthropic | `POST /v1/messages/count_tokens` | `{ "input_tokens": number }` | Не применяется |
 | Обнаружение моделей | `GET /v1/models` | Один из трёх контрактов каталога | Не применяется |
@@ -136,23 +133,6 @@ Warmup-frame с `generate: false` upstream не вызывает. Он возв�
 хода модели.
 :::
 
-## `POST /v1/chat/completions`
-
-Этот endpoint принимает OpenAI-совместимые запросы Chat Completions с обязательным `model` и
-непустым массивом `messages`. Он переводит system-, user-, assistant- и tool-сообщения во
-внутренние Responses item'ы; переводит function tool'ы, tool choice, изображения, reasoning effort
-и поддерживаемые response format'ы; запускает обычный pipeline маршрутизации Responses; а затем
-переводит результат обратно.
-
-Не-streaming output имеет `object: "chat.completion"`. Streaming-вывод идёт как SSE-объекты с
-`object: "chat.completion.chunk"`, delta'ами choice, terminal choice с `finish_reason` и
-`data: [DONE]`. Информация о tool call'ах и usage тоже переводится обратно там, где её несут
-исходные события.
-
-Поскольку внутренний путь исполнения основан на Responses, adapter провайдера может сузить
-поддерживаемый набор функций. Например, если feature запроса нельзя выразить через выбранный
-adapter, вместо тихого изменения смысла вернётся ошибка.
-
 ## `POST /v1/messages` и `count_tokens`
 
 Эти endpoint'ы говорят на диалекте Anthropic Messages, который используют Claude Code и совместимые
@@ -245,7 +225,6 @@ conversation.
 | --- | --- | --- | --- |
 | `/v1/responses` HTTP и WebSocket | Обязателен | Отклоняется для proxy-admission | Отклоняется |
 | `/v1/responses/compact` | Обязателен | Отклоняется для proxy-admission | Отклоняется |
-| `/v1/chat/completions` | Обязателен | Отклоняется для proxy-admission | Отклоняется |
 | `/v1/messages` и `/v1/messages/count_tokens` | Принимается | Принимается | Принимается |
 | `/v1/models` | Принимается | Принимается | Принимается |
 | `/v1/live`, `/v1/realtime/calls` и sideband-join'ы | Принимается | Принимается | Принимается |
