@@ -19,7 +19,7 @@ Video Bridge を使用すると、opencodex によってルーティングされ
 > ```json
 > {
 >   「プロバイダー」: {
->     "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" }
+>     "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" }
 >   }
 > }
 > ```

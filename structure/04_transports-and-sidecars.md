@@ -56,6 +56,18 @@ policy.
 - 다른 대안 대신 이 방식을 선택한 이유: The endpoint mismatch is reproducible from current code and upstream documentation, whereas a current-dev live canary has not established the separate terminal-delivery policy.
 - 장점, 단점 및 영향: Luna reaches its documented endpoint across inbound surfaces and explicit opt-out still works; any future stream workaround remains a separately reviewed compatibility decision.
 
+### xAI Responses-only transport
+
+The canonical `xai` provider uses `openai-responses` for both API-key and OAuth traffic. xAI
+documents Chat Completions as legacy, while Responses preserves Codex item state and freeform
+custom tools such as `apply_patch`. OpenCodex therefore never translates a routed xAI turn through
+`/chat/completions`, even when the original client used the Chat Completions or Anthropic inbound
+surface. OAuth still resolves the Grok subscription base URL and compatibility headers; only its
+upstream request protocol is Responses. xAI currently accepts client-executed tools only as
+function definitions, so the request path converts Codex custom/freeform tools to a single-string
+function schema and the response path restores matching calls and deltas to Codex custom-tool
+events. There is no automatic Chat fallback.
+
 ### Passthrough SSE stream shapes (#314)
 
 Native passthrough SSE has TWO shapes, selected per request in

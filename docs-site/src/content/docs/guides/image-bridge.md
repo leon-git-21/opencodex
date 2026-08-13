@@ -16,13 +16,13 @@ xAI Grok Imagine, so the model you're actually chatting with can still generate 
   default to avoid unexpected xAI charges — see [Configuration](#configuration) below).
 - An `xai` provider entry with an **API key**. The bridge pins fulfillment to the registry xAI
   Images endpoint (`https://api.x.ai/v1`); any configured `baseUrl` override is ignored for image
-  calls. OAuth / `ocx login xai` alone does **not** arm the bridge (the Grok CLI OAuth transport is
-  chat-oriented and is not used for `/images/*`).
+  calls. OAuth / `ocx login xai` alone does **not** arm the bridge because the subscription
+  transport does not supply the API key required by `/images/*`.
 
   ```json
   {
     "providers": {
-      "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" }
+      "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" }
     }
   }
   ```

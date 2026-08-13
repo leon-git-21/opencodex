@@ -215,7 +215,7 @@ describe("supportedLadderFor (real routeModel routes)", () => {
     // Persisted config carries NO ladder metadata; the registry seeds xai's
     // modelReasoningEfforts for grok-4.5 and noReasoningModels for the fast models.
     const config = makeConfig({
-      providers: { xai: { adapter: "openai-chat", baseUrl: "https://api.x.ai/v1", authMode: "oauth" } },
+      providers: { xai: { adapter: "openai-responses", baseUrl: "https://api.x.ai/v1", authMode: "oauth" } },
     } as Partial<OcxConfig>);
     const route = routeModel(config, "xai/grok-4.5");
     expect(supportedLadderFor(route)).toEqual(["low", "medium", "high"]);

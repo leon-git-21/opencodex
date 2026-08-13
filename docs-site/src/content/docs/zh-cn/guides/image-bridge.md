@@ -15,7 +15,7 @@ description: 在使用非 OpenAI 提供方时，将 image_generation 托管工�
   ```json
   {
     "providers": {
-      "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" }
+      "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" }
     }
   }
   ```

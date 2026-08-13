@@ -2123,7 +2123,9 @@ async function handleResponsesInner(
       : imageGenToolCallAliases(toolBridgeMaps.toolNsMap, parsed._rawBody, translatorBudget);
     const routedCustomToolNames = route.provider.authMode === "forward"
       ? new Set<string>()
-      : collectRoutedCustomToolNames(parsed._rawBody);
+      : collectRoutedCustomToolNames(parsed._rawBody, {
+          includePassthrough: adapterProvider.responsesCustomToolsRequireFunction === true,
+        });
     // Local continuation cache for the ChatGPT passthrough. Codex WS turns chain with
     // previous_response_id, ocx converts them to internal HTTP requests, and the ChatGPT Codex
     // REST backend rejects the parameter — the adapter strips it in forward mode, so the ONLY

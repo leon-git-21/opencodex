@@ -24,7 +24,7 @@ Video Bridge позволяет использовать генерацию xAI 
 > ```json
 > {
 >   "providers": {
->     "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" }
+>     "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" }
 >   }
 > }
 > ```

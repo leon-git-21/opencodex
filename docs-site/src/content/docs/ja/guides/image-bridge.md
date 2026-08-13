@@ -14,7 +14,7 @@ OpenAI 以外のモデル (Claude、Gemini、Grok など) を介して Codex を
 - **API キー**を持つ `xai` プロバイダー エントリ。ブリッジはフルフィルメントをレジストリ xAI に固定します
 画像エンドポイント (`https://api.x.ai/v1`);設定された `baseUrl` オーバーライドは、イメージ呼び出しでは無視されます。 OAuth / `ocx login xai` だけではブリッジを準備しません** (Grok CLI OAuth トランスポートはチャット指向であり、`/images/*` には使用されません)。
 
-「`json { "providers": { "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" } } } `」
+「`json { "providers": { "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" } } } `」
 
 - アクティブなプロバイダーとして選択された非 OpenAI モデル。 (アクティブプロバイダーが OpenAI の場合、
 ネイティブでホストされているツールが直接使用され、ブリッジはバイパスされます。)

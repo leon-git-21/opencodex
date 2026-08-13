@@ -243,6 +243,8 @@ export interface ProviderRegistryEntry {
    * `supportsServiceTier`, which governs the Responses wire.
    */
   chatServiceTier?: boolean;
+  /** Convert Responses custom/freeform tools to functions and restore their calls. */
+  responsesCustomToolsRequireFunction?: boolean;
   autoToolChoiceOnlyModels?: string[];
   preserveReasoningContentModels?: string[];
   requiresReasoningPlaceholderModels?: string[];
@@ -268,7 +270,7 @@ export type ProviderConfigSeed = Pick<
   | "modelMaxInputTokens" | "defaultMaxOutputTokens" | "modelMaxOutputTokens"
   | "reasoningEfforts" | "modelReasoningEfforts" | "modelDefaultReasoningEfforts" | "reasoningEffortMap" | "modelReasoningEffortMap" | "reasoningWireFormat"
   | "noVisionModels" | "noReasoningModels" | "noTemperatureModels" | "noTopPModels" | "noPenaltyModels"
-  | "autoToolChoiceOnlyModels" | "preserveReasoningContentModels" | "requiresReasoningPlaceholderModels" | "reasoningSplitModels" | "thinkingToggleModels" | "thinkingBudgetModels" | "escapeBuiltinToolNames"
+  | "autoToolChoiceOnlyModels" | "preserveReasoningContentModels" | "requiresReasoningPlaceholderModels" | "reasoningSplitModels" | "thinkingToggleModels" | "thinkingBudgetModels" | "escapeBuiltinToolNames" | "responsesCustomToolsRequireFunction"
   | "googleMode" | "project" | "location" | "headers"
 >;
 
@@ -930,7 +932,7 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
   {
     id: "xai",
     label: "xAI Grok",
-    adapter: "openai-chat",
+    adapter: "openai-responses",
     baseUrl: "https://api.x.ai/v1",
     authKind: "oauth",
     allowKeyAuthOverride: true,
@@ -942,14 +944,18 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
     // (verified 260709, devlog/_plan/260709_parallel_tool_calls). Streamed calls arrive whole
     // per chunk, so the buffered parser assembles them losslessly.
     parallelToolCalls: true,
+    // Live OAuth probe: /responses rejects `type: custom` and accepts only function-style
+    // client tools. Convert on the upstream wire and restore custom_tool_call for Codex.
+    responsesCustomToolsRequireFunction: true,
     // Live /v1/models discovery is the authoritative lineup (verified 260709: returns grok-4.5);
     // the static list below is the logged-out fallback seed.
     liveModels: true,
     // 260709 refresh: lineup + metadata from official docs.x.ai (grok-4.5 announced 07-08);
     // grok-composer-2.5-fast kept as account-verified (absent from public docs). Evidence:
     // devlog/model_update/260709_model_refresh/001_xai_lineup.md.
-    // grok-4.20-multi-agent-0309 is intentionally absent: the OAuth chat-completions
-    // transport returns 400 ("Multi Agent requests are not allowed on chat completions").
+    // xAI documents Chat Completions as legacy. Keep the whole provider on the native
+    // Responses wire so Codex items, custom tools, and response state are never flattened
+    // through the Chat compatibility adapter.
     // 260813: grok-4.6 added per the new docs.x.ai/developers/grok-4-6 page; specs mirrored
     // from grok-4.5 until the official capability/pricing tables settle.
     models: ["grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20-0309-reasoning", "grok-4.20-0309-non-reasoning", "grok-build-0.1", "grok-composer-2.5-fast"],
@@ -968,11 +974,6 @@ export const PROVIDER_REGISTRY: readonly ProviderRegistryEntry[] = [
       "grok-4.20-0309-non-reasoning": ["text", "image"],
     },
     noReasoningModels: ["grok-4.20-0309-non-reasoning", "grok-build-0.1", "grok-composer-2.5-fast"],
-    // Replay assistant reasoning_content for grok reasoning models: xAI documents dropped
-    // reasoning_content as the top cause of prompt-cache misses on multi-turn conversations
-    // (docs.x.ai prompt-caching/multi-turn, verified 2026-07-13 — devlog/_plan/260713_grok_caching).
-    // Models that never emit reasoning simply have no thinking parts to replay (no-op).
-    preserveReasoningContentModels: ["grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20-0309-reasoning"],
     // grok-4.5 reasoning is always-on with low/medium/high control (no off tier upstream).
     modelReasoningEfforts: { "grok-4.6": ["low", "medium", "high"], "grok-4.5": ["low", "medium", "high"] },
     modelContextWindows: {

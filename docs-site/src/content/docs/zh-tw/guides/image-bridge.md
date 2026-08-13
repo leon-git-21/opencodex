@@ -15,7 +15,7 @@ description: 在使用非 OpenAI 供應商時，將 image_generation hosted-tool
   ```json
   {
     "providers": {
-      "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" }
+      "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" }
     }
   }
   ```

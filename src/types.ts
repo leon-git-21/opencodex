@@ -1419,6 +1419,12 @@ export interface OcxProviderConfig {
    * SSE/JSON; raw inspection state remains authoritative.
    */
   responsesSnapshotRepair?: boolean;
+  /**
+   * Responses upstream accepts client-executed tools only as JSON-schema functions, not
+   * OpenAI custom/freeform tools. The proxy converts every custom tool to a function on the
+   * request and restores matching function calls to custom_tool_call items for the client.
+   */
+  responsesCustomToolsRequireFunction?: boolean;
   /** Provider-wide mapping from Codex effort labels to upstream `reasoning_effort` values. */
   reasoningEffortMap?: Record<string, string>;
   /** Model-specific mapping from Codex effort labels to upstream `reasoning_effort` values. */

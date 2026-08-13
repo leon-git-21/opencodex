@@ -22,7 +22,7 @@ Image Bridge обнаруживает такие вызовы и прозрач�
   ```json
   {
     "providers": {
-      "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" }
+      "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" }
     }
   }
   ```

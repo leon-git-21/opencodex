@@ -15,7 +15,7 @@ Codex를 Claude, Gemini, Grok 같은 OpenAI가 아닌 모델로 라우팅하면 
   ```json
   {
     "providers": {
-      "xai": { "adapter": "openai-chat", "apiKey": "xai-…", "authMode": "key" }
+      "xai": { "adapter": "openai-responses", "apiKey": "xai-…", "authMode": "key" }
     }
   }
   ```
